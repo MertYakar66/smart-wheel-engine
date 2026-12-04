@@ -1,6 +1,9 @@
 # Project State
 
-**Last updated:** 2026-11-17 (the update on #606 posted, on the Operator's yes to its text, and read back from
+**Last updated:** 2026-12-04 (close after #621, `main` at `9a2bfd7`: the dashboard's `next` moves from 16.1.6 to
+16.4.6 with its lock file, for #620; on the desktop the install without install scripts, the type check, the
+lint and the build pass before and after; CI does not build the dashboard, and a merge installs nothing.
+Earlier, 2026-11-17: the update on #606 posted, on the Operator's yes to its text, and read back from
 GitHub; plans 4 and 5, for BLS and for the cookie values in the run's record, shown to the Operator and not
 approved, to come again before the next weekly copy; `main`'s content unchanged since `9bb6538`, its head
 the close merge `2c89c98` (#617). Earlier the same day: close after #616, `main` at `9bb6538`: the first
@@ -203,8 +206,8 @@ described here is no longer accurate.
 
 ## 0. Direction, handoff, and the restart record — read this first
 
-**Branches:** `main` is at `9bb6538` (2026-11-17). Others on `origin`:
-- `claude/close-606-post`, the pen's branch for this record, while it is open.
+**Branches:** `main` is at `9a2bfd7` (2026-12-04). Others on `origin`:
+- `claude/close-621`, the pen's branch for this record, while it is open.
 
 D31 step 6 deleted the four data branches on 2026-10-09 (#559): `deep-history/bloomberg-raw`,
 `claude/daybot-bloomberg-pull`, `backup/drive-tier-c-2026-07-22` and `data/drive-migration`.
@@ -796,6 +799,35 @@ desktop's checkout still has the round 3 branch locally.
     `2de169338965d749a0f364e69e29b48124395d82f2910d8df93bd89d1e75dd48`.
   - **Checks.** The checksum was taken before posting. The comment read back from GitHub is the same text,
     1,085 characters. #606 stays open.
+- **The dashboard's `next` moves from 16.1.6 to 16.4.6 (#620; #621, merged 2026-12-04 as `9a2bfd7`).**
+  - **The request.** #620, a `pm-request` of 2026-12-03 from the Portfolio Manager / Risk Engineer: move the
+    dashboard's `next` to 16.4.6, for security, in a pull request of its own. It quotes the Operator: "Yes,
+    decision 1", answering "Start with decision 1, the dashboard upgrade?", 2026-12-03, and adds that those
+    words approve no pull request and no merge.
+  - **Approval.** The pen brought a plan and asked: "Do you approve the plan for #620, the dashboard's upgrade
+    to next 16.4.6?" The Operator answered "Approve the plan" (2026-12-03; the plan's last line is under
+    Authorized). A context that did not write the plan and its instructions had checked them twice. At the
+    run's one gate, "Change `dashboard/package.json` and its lock file to `next` 16.4.6?", the Operator
+    answered "Yes" in the Executor's chat, as the Run Summary records.
+  - **What changed.** One line of `dashboard/package.json`, and `dashboard/package-lock.json` made again from
+    it: 41 packages changed, 8 added, 2 removed; `sharp` 0.34.5 to 0.35.6. `eslint-config-next` stays 16.1.6,
+    and `react` and `react-dom` stay 19.2.3. One commit, `7cb1c45`, by a desktop Executor.
+  - **Checks.** On the desktop, on the unchanged tip and with the change: `npm ci --ignore-scripts`, the type
+    check, the lint and the build pass (11 of 11 static pages, the same ten routes); the output is pasted in
+    the Run Summary (#621, comment 7379741583). A context that did not write the work checked the pull
+    request (#621, comment 7381084353): nothing blocking, five small findings, none needing a change to the files. CI: 9 of 9 on the head. The comment on #620 is
+    posted (comment 7402967192) and read back; the issue stays open.
+  - **Not shown.** CI does not install or build the dashboard, so the four checks are the desktop's only. No
+    install script ran. The dashboard was not started with 16.4.6, so nothing shows how its pages behave in
+    a browser. A merge installs nothing: a checkout the dashboard runs from needs its packages installed
+    again before it runs. That step is not in #620 and not in the approved plan.
+  - **A wrong line in the pen's prompt.** Its verification expected `ruff check .` and `ruff format --check .`
+    to be clean. Over the whole repository they are not, at `f81f8e7` and with the change alike: 410 findings
+    and 72 files, in folders CI does not lint (`docs/`, `staging/`, `config/`, and `backtests/` outside
+    `backtests/regression/`). Over the folders CI lints, both are clean. The Executor opened the pull
+    request as a draft for that reason, as the prompt told it to; the pen marked it ready after the
+    independent check. This change touches no Python file.
+  - **Follow-ups proposed, none started:** under Proposed, below.
 - **Remains.**
   1. **Desktop card 2, copy and prove.** Nothing is deleted. Confirmed on
      2026-09-26, after Codex's review ("agree with changes"; the pen checked each
@@ -989,7 +1021,15 @@ desktop's checkout still has the round 3 branch locally.
      whole root, `_logs/` included, matched `swe-data/` both ways by MD5 (next action 1).
   7. **Card 2d's addendum**: done in #565 (above).
 - **Next action.**
-  - **Now (2026-11-17).**
+  - **Now (2026-12-04).**
+    - **#620 is answered on `main`** (#621, above). The issue stays open until the Operator or the Portfolio
+      Manager closes it. What follows from it waits for the Operator's word (Proposed, below); the first is
+      the packages of the checkout the dashboard runs from.
+    - **#619 is open** (a `pm-request` of 2026-11-19: before any refresh, align the manifest-build lines with
+      D29's amendment and D40, and split the worklog index). The pen has not yet taken it through the
+      standing rule.
+    - Everything under the next heading stands as it was.
+  - **As of 2026-11-17, unchanged since.**
     - **The Portfolio Manager handoff is done.** PM13 is recorded on `Risk_Management`: #610 merged there on
       2026-11-16 as `22dc437`. The Operator corrected this record on 2026-11-16, relayed by another pen session
       ("the PM13 handoff is done"), and the pen read #610 on GitHub. The reply on #605 is posted (Done).
@@ -1137,6 +1177,15 @@ desktop's checkout still has the round 3 branch locally.
   gone before the trash baseline. The Flex token is due before the Dashboard's next `update`,
   which pulls Flex.
 - **Authorized.**
+  - **The plan for #620 (2026-12-03):** "Approve the plan", the Operator's answer to "Do you approve the plan
+    for #620, the dashboard's upgrade to next 16.4.6?". The plan's last line, what the approval authorizes:
+    "One change run by a desktop Executor session on its own branch and worktree: `next` 16.4.6 in
+    `dashboard/package.json` and the lock file that follows from it, tried with `npm ci --ignore-scripts`, the
+    type check, the lint and the build, after a baseline of the same four on the unchanged tip, with a gate
+    before the two files change; its pull request; the check of that pull request by a fresh context; its
+    merge by the pen with CI green and that check clean, while you are present; the close after it; and one
+    comment on #620 that names the pull request, the merge commit and each check's result. And nothing on the
+    line above." Done: #621 merged as `9a2bfd7`, the comment on #620, and this close.
   - **Plan 1 and plan 2 (2026-11-17):** "I approve plan 1 (the weekly dated copies, as an exception before D40)
     and plan 2 (D40's draft, read and draft only), as rewritten." The request, relayed word for word by another
     pen session on 2026-11-16: "Separately, and not part of this plan: I want #604 (D40's draft) and #606 taken
@@ -1322,6 +1371,23 @@ desktop's checkout still has the round 3 branch locally.
     The pen wrote the rule-book text; an Executor wrote `scripts/session_open.py`'s branch rule, the tests
     and the label, in the same PR. Merged as #580 (`e042f5b`).
 - **Proposed, not authorized.**
+  - **Follow-ups from #621 (2026-12-04), none started.**
+    1. *The installed packages.* A merge installs nothing. A checkout the dashboard runs from needs its
+       packages installed again before it runs, and its pages looked at once. The step is the Operator's and
+       the Dashboard terminal's; the pen prepares a plan on the Operator's word.
+    2. *Ruff over the whole repository.* `CLAUDE.md` §4 step 5 and §9 name `ruff check .` and
+       `ruff format --check .`; CI lints seven folders. Outside them ruff reports 410 findings and 72 files
+       (ruff 0.15.16). Either the rule-book lines name CI's folders, or the other folders are cleaned or
+       excluded. The first is rule-book text and the second a change run; both need the Operator.
+    3. *`eslint-config-next`* is 16.1.6 beside `next` 16.4.6, as #620 asked. The lint passes.
+    4. *npm's audit of the new lock file* (`npm audit --package-lock-only`, 2026-12-03, nothing installed):
+       19 packages flagged (the install printed 23 before the change); `next` is not among them. Four are
+       among the packages the dashboard runs with: `drizzle-orm` (high) and `uuid` (moderate), which
+       `package.json` names, and `source-map-js` (high) and `baseline-browser-mapping` (moderate) below
+       them. The other 15 come with the development tools, the one critical (`cross-spawn`) among them.
+       What each means for the dashboard is not assessed.
+    5. *CI does not install or build the dashboard.* A job that does is a CI change (`CLAUDE.md` §6).
+    6. *`next` 16.5.0* came out on 2026-12-02 and is untried here.
   - **Plans 4 and 5, shown on 2026-11-17 and not approved.** Plan 4 is for BLS in the weekly copy. Plan 5 has
     the run's record leave out cookie values. The Operator, 2026-11-17: "Plans 4 and 5: not tonight. No BLS
     test and no script change today. Bring them another day, before the next weekly copy. The BLS plan must

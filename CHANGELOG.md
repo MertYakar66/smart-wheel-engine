@@ -14,6 +14,13 @@ Format: `Added` / `Changed` / `Fixed` / `Deprecated` / `Docs` /
 
 ---
 
+## 2026-12-04 — the close after #621 (desktop)
+
+**Docs** — `PROJECT_STATE.md`: `main` at `9a2bfd7`; #620's upgrade recorded under Done, with its checks, what
+they do not show, and a wrong line in the pen's prompt; the plan's approval under Authorized; six proposed
+follow-ups. `docs/deadlines.md`: a conditional row, the dashboard's packages are installed again before it
+next runs. The worklog fragment for #621 is marked merged.
+
 ## 2026-12-03 — the dashboard's `next` moves from 16.1.6 to 16.4.6 (desktop)
 
 **Changed** — `dashboard/package.json`: `next` 16.1.6 → 16.4.6, for security (#620). No other version in the

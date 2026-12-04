@@ -14,6 +14,15 @@ Format: `Added` / `Changed` / `Fixed` / `Deprecated` / `Docs` /
 
 ---
 
+## 2026-12-03 — the dashboard's `next` moves from 16.1.6 to 16.4.6 (desktop)
+
+**Changed** — `dashboard/package.json`: `next` 16.1.6 → 16.4.6, for security (#620). No other version in the
+file changes; `eslint-config-next` stays 16.1.6, and `react` and `react-dom` stay 19.2.3.
+`dashboard/package-lock.json` is made again from it with `npm install --package-lock-only --ignore-scripts`:
+41 packages change (`sharp` 0.34.5 → 0.35.6 among them), 8 are added and 2 removed. On the desktop,
+`npm ci --ignore-scripts`, the type check, the lint and the build pass on the unchanged tip and with the
+change. CI has no npm step, so those four ran on the desktop only. The dashboard was not started.
+
 ## 2026-11-17 — the update on #606, and plans 4 and 5 (desktop)
 
 **Docs** — `PROJECT_STATE.md`: the update on #606 recorded under Done (comment 6954708713, posted on the

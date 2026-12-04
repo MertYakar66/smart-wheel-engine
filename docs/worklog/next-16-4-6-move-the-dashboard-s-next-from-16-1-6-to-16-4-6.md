@@ -2,9 +2,9 @@
 id: next-16-4-6
 title: Move the dashboard's next from 16.1.6 to 16.4.6
 kind: fix
-status: in-flight
+status: merged
 terminal: desktop
-pr:
+pr: 621
 decisions: []
 date: 2026-12-03
 headline: the dashboard's next moves from 16.1.6 to 16.4.6 with its lock file; the install without install scripts, the type check, the lint and the build pass before and after, on the desktop only

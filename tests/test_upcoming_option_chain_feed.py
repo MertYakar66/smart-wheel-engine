@@ -141,8 +141,8 @@ def test_a_put_premium_at_or_above_its_strike_is_never_served(market, fault):
     raises=AssertionError,
     reason="2026-11-24: a cheap put quoted in cents (0.45/0.55 as 45/55) stays "
     "below its strike, so a check against the strike alone passes it; the rail serves it "
-    "and the ranker books about $3,400 of EV. A bound needs the spot or the model price "
-    ". Remove with the fix.",
+    "and the ranker books about $3,400 of EV. A bound needs the spot or the model "
+    "price. Remove with the fix.",
 )
 def test_a_cheap_put_quoted_in_cents_is_never_served(market):
     """The cents case the strike bound cannot see: the scaled premium (50) is under
@@ -217,7 +217,7 @@ def test_a_zero_bid_quote_is_priced_from_its_mid(market):
     zero-bid quote" sits among the profit tests' fill rules, so it is read as not
     binding the live ranker, which keeps serving such quotes. Refusing one would hand
     the row the model premium, which on a wide far-out market is the higher one
-    (here 0.20 served against about 0.96 from the model)."""
+    (here 0.20 served against about 0.98 from the model)."""
     m, rail = market
     publish_chain(rail, option_chain(m.spot, put=(0.0, 0.40)))
     mm = _market_rows(rank(m))

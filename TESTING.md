@@ -348,7 +348,7 @@ Each pins the CORRECT behavior of a held audit finding (`docs/audits/HELD_FINDIN
 ### Data-feed shapes — what a new feed could send, and what the engine does with it
 
 Made-up files with one invented ticker, so these run without the data root. A plain test pins what the read path
-does right. An `xfail(strict)` test states the correct behaviour for a shape the engine reads wrongly today: it
+does right or, where its docstring says so, a known limit. An `xfail(strict)` test states the correct behaviour for a shape the engine reads wrongly today: it
 turns red the moment a fix lands, and the marker is removed with that fix. The markers are the list of known
 defects to settle before a new data feed is trusted. No `engine/` code changed with these tests.
 

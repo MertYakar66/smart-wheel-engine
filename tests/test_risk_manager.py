@@ -904,6 +904,7 @@ class TestOptimizePositionWeights:
 
     @pytest.mark.xfail(
         strict=True,
+        raises=AssertionError,
         reason=(
             "optimize_position_weights renormalises after clamping, so a weight can end above "
             "max_weight (B is 0.507 here with max_weight=0.5)"

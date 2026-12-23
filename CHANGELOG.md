@@ -20,8 +20,8 @@ Format: `Added` / `Changed` / `Fixed` / `Deprecated` / `Docs` /
 feed could send. 42 checks pass; 29 are strict expected failures, each a shape the engine reads wrongly today
 (among them earnings-date formats that disarm the lockout, and option quotes no market can show).
 
-**Fixed** — 27 test files where a check could never fail, passed on an empty table, or broke on Windows. One of
-them now records a defect: `optimize_position_weights` can exceed `max_weight`.
+**Fixed** — 26 test files where a check could never fail or passed on an empty table (one of them also broke on
+Windows). One now records a defect: `optimize_position_weights` can exceed `max_weight`.
 
 ## 2026-12-23 — clean-up package 1: safety (desktop)
 

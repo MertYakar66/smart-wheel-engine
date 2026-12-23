@@ -1,4 +1,4 @@
-"""Read-path shapes a fresh review found, as upcoming-feed tests (synthetic data only).
+"""More shapes a new feed could send to the read path (synthetic data only).
 
 The other upcoming-feed tests do not write these shapes: a placeholder in a YYYYMMDD integer date
 column, bars whose prices sit a rounding hair apart, copies of a bar equal in price
@@ -50,10 +50,10 @@ def _locked_out(out: pd.DataFrame) -> bool:
 @pytest.mark.xfail(
     strict=True,
     raises=AssertionError,
-    reason="2026-11-25: a YYYYMMDD integer column "
-    "is converted all or nothing, so one placeholder (0 or 99991231) sends every "
-    "value to the generic call, which reads integers as nanoseconds since 1970: the "
-    "real announcement is lost and the lockout disarmed. Remove with the fix.",
+    reason="2026-12-23: the reader takes an integer date for nanoseconds since 1970, so "
+    "20260115 becomes a day in 1970, the announcement is lost and the lockout is disarmed. "
+    "The placeholder beside it is there for the fix: it must not make a repaired reader "
+    "give up on the whole column. Remove with the fix.",
 )
 @pytest.mark.parametrize("placeholder", [0, 99991231], ids=["zero", "far-future"])
 def test_a_placeholder_in_an_integer_date_column_does_not_disarm_the_lockout(folder, placeholder):
@@ -109,9 +109,9 @@ def test_an_announcement_stamped_at_utc_midnight_is_read_as_its_date(folder):
     ],
 )
 def test_a_near_equal_bar_is_served_with_its_true_close(folder, prices):
-    """A pin: f81f8e7 serves these held-layout bars with their
-    true close; an orientation check with no tolerance served the first with its open
-    as its close (a 2.5% wrong spot) and refused the second."""
+    """A pin of what works: these bars, in the held files' layout, are served with their true
+    close. A reader that decides the column order without a tolerance would take the open
+    for the close of the first (a 2.5% wrong spot) and refuse the second."""
     b = bars()
     last = len(b) - 1
     b.loc[last, ["open", "high", "low", "close"]] = prices
@@ -200,10 +200,10 @@ def _with_token(folder, token: str):
 
 @pytest.mark.parametrize("token", ["2025Q3", "2025", "99999999", "20251399"])
 def test_a_bad_date_token_neither_moves_the_frontier_nor_invents_a_day(folder, token):
-    """A pin: f81f8e7 reads a row whose date no calendar holds
-    as no date at all, so the price frontier stays the real last day and no real day
-    gains a bar; a value-by-value fallback that reads partial tokens ('2025Q3' as
-    2025-07-01, '2025' as 2025-01-01) moved the frontier and invented bars."""
+    """A pin of what works: a row whose date no calendar holds has no date, so the price
+    frontier stays the real last day and no real day gains a bar. A reader that accepts
+    partial dates ('2025Q3' as 2025-07-01, '2025' as 2025-01-01) would move the frontier
+    and invent bars."""
     b, market = _with_token(folder, token)
     conn = MarketDataConnector(data_dir=str(market.folder))
     frontier = conn.get_data_frontier()

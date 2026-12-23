@@ -5,7 +5,7 @@ Provides:
 - Schema enforcement with Pydantic models
 - Data contracts with SLA monitoring
 - Anomaly detection (statistical + rules-based)
-- Data freshness checks
+- Stale-quote check (not called by `validate`)
 - Quality dashboards and alerts
 - Health checks with detailed diagnostics
 
@@ -239,7 +239,7 @@ class DataQualityFramework:
     - Schema validation with Pydantic models
     - Data contracts with SLA monitoring
     - Statistical anomaly detection
-    - Data freshness checks
+    - Stale-quote check (not called by `validate`)
     - Comprehensive health checks
     """
 

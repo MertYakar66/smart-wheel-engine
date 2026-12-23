@@ -273,7 +273,7 @@ the desktop data root and is not tracked (DECISIONS.md D31, untracked 2026-09-23
 | `data/observability.py` | Structured logging, metrics collection, tracing and alerting for the data pipeline. |
 | `data/orchestrator.py` | `PipelineOrchestrator` — DAG executor with retry and checkpoint/resume. |
 | `data/pipeline.py` | `DataPipeline` — master data interface; auto-detects CSV format; survivorship-bias audit. |
-| `data/quality.py` | `DataQualityFramework` — schema / completeness / consistency / anomaly / freshness validation; the chain-quality gate on the EV path. |
+| `data/quality.py` | `DataQualityFramework` — schema / completeness / consistency / anomaly validation, and a stale-quote check that `validate` does not call; the chain-quality gate on the EV path. |
 | `data/bloomberg/EXTRACTION_GUIDE.md` | Runbook of Bloomberg Excel formulas to regenerate the CSV panels. |
 | `data/schemas.py` | Pydantic schemas for OHLCV, options flow, fundamentals, vol, etc. |
 | `data/DATA_MANIFEST.json` | Every dataset the engine owns (144 files, 1.74 GB): path, size, sha256, group, git source at generation (2026-09-18, completed 2026-09-23 with the 16 feature sidecars and the 29-file `data_archive/` branch archive whose rows carry `git_path`; `git_sources` pins the five commits), the Drive folder ids, and the data `frontier` (last date of the price and IV files; the pen's mark reads it, D32). Verify a root with `scripts/data_manifest.py check`; fill one with `materialize`. |

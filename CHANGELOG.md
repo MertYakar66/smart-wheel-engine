@@ -14,6 +14,15 @@ Format: `Added` / `Changed` / `Fixed` / `Deprecated` / `Docs` /
 
 ---
 
+## 2026-12-23 — clean-up package 2: honest tests (desktop)
+
+**Added** — six files `tests/test_upcoming_*.py`: the read path fed with made-up files in the shapes a new data
+feed could send. 42 checks pass; 29 are strict expected failures, each a shape the engine reads wrongly today
+(among them earnings-date formats that disarm the lockout, and option quotes no market can show).
+
+**Fixed** — 27 test files where a check could never fail, passed on an empty table, or broke on Windows. One of
+them now records a defect: `optimize_position_weights` can exceed `max_weight`.
+
 ## 2026-12-23 — clean-up package 1: safety (desktop)
 
 **Added** — `scripts/data_manifest.py`: a guard for the data manifest (D40 point 19). `build` looks only into the

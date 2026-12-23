@@ -355,8 +355,8 @@ class TestSurvivorRowsUnchanged:
             risk_free_rate=0.04,
             min_net_credit=-1e9,
         )
-        if df.empty:
-            return  # nothing to verify
+        # With no credit floor the grid has survivors; an empty frame would check nothing.
+        assert not df.empty
         survivor_cells = {(int(r["new_dte"]), float(r["target_delta"])) for _, r in df.iterrows()}
         dropped_cells = {
             (int(d["new_dte"]), float(d["target_delta"]))

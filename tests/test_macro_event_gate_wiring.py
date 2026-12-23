@@ -149,8 +149,12 @@ class TestRegisterMacroEvents:
         assert g.events == []
 
     def test_noop_when_gate_is_none(self):
-        # must not raise
-        _register_macro_events(None, _MacroConn(_ROWS), as_of="2026-03-04")
+        # With no gate the helper returns at once: it never reads the connector.
+        conn = _MacroConn(_ROWS)
+        reads = []
+        conn.get_macro_events = lambda *args, **kwargs: reads.append(args)
+        assert _register_macro_events(None, conn, as_of="2026-03-04") is None
+        assert reads == []
 
     def test_noop_when_connector_lacks_accessor(self):
         class _Bare:

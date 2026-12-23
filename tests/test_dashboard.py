@@ -336,11 +336,22 @@ class TestImpliedVolatility:
         assert iv_high > iv_low
 
     def test_iv_solver_invalid_price_returns_none(self, dashboard, atm_put):
-        """IV solver returns None for invalid prices."""
-        # Price below intrinsic
-        dashboard.solve_iv(0.001, atm_put)
-        # May or may not be None depending on bounds
-        # Just verify it doesn't crash
+        """IV solver returns None for prices no volatility can produce."""
+        # 0.001 is a valid price for an at-the-money put (about 0.7% volatility gives
+        # it), so the invalid prices are a negative one, one above the strike, and one
+        # below an in-the-money put's intrinsic value.
+        assert dashboard.solve_iv(-1.0, atm_put) is None
+        assert dashboard.solve_iv(200.0, atm_put) is None
+        itm_put = OptionInput(
+            spot=100.0,
+            strike=120.0,
+            dte=30,
+            rate=0.05,
+            volatility=0.25,
+            dividend_yield=0.0,
+            option_type="put",
+        )
+        assert dashboard.solve_iv(5.0, itm_put) is None  # intrinsic is 20
 
     def test_iv_surface_from_prices(self, dashboard):
         """IV surface can be built from market prices."""
@@ -446,9 +457,11 @@ class TestRiskMetrics:
         """VaR components should be present."""
         var_result = sample_portfolio.calculate_var()
 
-        if "components" in var_result:
-            assert "delta_var" in var_result["components"]
-            assert "per_asset_contribution" in var_result["components"]
+        # sample_portfolio sets a correlation matrix, so the covariance path runs and
+        # must return its components.
+        assert "components" in var_result
+        assert "delta_var" in var_result["components"]
+        assert "per_asset_contribution" in var_result["components"]
 
 
 # =============================================================================

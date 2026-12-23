@@ -192,9 +192,9 @@ class TestCreditRegime:
         )
         adapter = FREDAdapter(api_key=None)
         out = adapter.credit_regime()
-        # ig_pct_5y populated when ig fetch succeeds
-        if not math.isnan(out["ig_pct_5y"]):
-            assert 0.0 <= out["ig_pct_5y"] <= 1.0
+        # ig_pct_5y populated when ig fetch succeeds (the mock serves every series)
+        assert not math.isnan(out["ig_pct_5y"])
+        assert 0.0 <= out["ig_pct_5y"] <= 1.0
 
 
 class TestYieldCurveSignal:

@@ -585,14 +585,17 @@ class TestGetFundamentals:
         self, mock: rm_module.Mocker, connector: ThetaConnector
     ):
         # No Bloomberg CSVs in tmp_path → super().get_fundamentals returns None
-        # With Theta IV available, the connector should still return a dict
+        # With Theta IV available, the connector should still return a dict. A
+        # chain needs a listed future expiration; without one the result is None
+        # and nothing would be checked.
+        future = (datetime.now(UTC).date() + timedelta(days=35)).isoformat()
+        mock.get(re.compile(r".*list/expirations.*"), text=_expirations_csv([future]))
         mock.get(re.compile(r".*greeks/first_order.*"), text=_greeks_csv())
         mock.get(re.compile(r".*snapshot/quote.*"), text=_quotes_csv())
         mock.get(re.compile(r".*open_interest.*"), text=_open_interest_csv())
         result = connector.get_fundamentals("AAPL")
-        # Either None (no CSV + no chain.iv match) or dict with iv
-        if result is not None:
-            assert "implied_vol_atm" in result
+        assert isinstance(result, dict)
+        assert 0.0 < result["implied_vol_atm"] < 1.0
 
     def test_chain_failure_returns_super_result(
         self, mock: rm_module.Mocker, connector: ThetaConnector
@@ -811,12 +814,12 @@ class TestGetSkewSnapshot:
         mock.get(re.compile(r".*open_interest.*"), text=_open_interest_csv([140.0, 150.0, 160.0]))
         result = connector.get_skew_snapshot("AAPL")
         # All three IVs populated → returns dict with iv_25d_put / iv_atm / iv_25d_call
-        if result:  # not empty (no NaN guards triggered)
-            assert "iv_25d_put" in result
-            assert "iv_atm" in result
-            assert "iv_25d_call" in result
-            assert "expiration" in result
-            assert "dte" in result
+        assert result, "the skew snapshot came back empty"
+        assert "iv_25d_put" in result
+        assert "iv_atm" in result
+        assert "iv_25d_call" in result
+        assert "expiration" in result
+        assert "dte" in result
 
 
 # ---------------------------------------------------------------------------

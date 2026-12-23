@@ -126,8 +126,12 @@ class TestRegisterCorpActionEvents:
         assert g.events == []
 
     def test_noop_when_gate_is_none(self):
-        # must not raise
-        _register_corp_action_events(None, _CorpConn(_ROWS), "GE", date(2023, 1, 3))
+        # With no gate the helper returns at once: it never reads the connector.
+        conn = _CorpConn(_ROWS)
+        reads = []
+        conn.get_corporate_actions = lambda *args, **kwargs: reads.append(args)
+        assert _register_corp_action_events(None, conn, "GE", date(2023, 1, 3)) is None
+        assert reads == []
 
     def test_noop_when_connector_lacks_accessor(self):
         class _Bare:

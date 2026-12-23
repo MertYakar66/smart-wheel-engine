@@ -333,6 +333,7 @@ class TestSuggestRollsSpec:
             min_net_credit=-1_500.0,  # rich candidate set
         )
         recs = df[df["recommend"]]
+        assert len(recs) > 0, "no roll recommended: the invariant would check nothing"
         for _, r in recs.iterrows():
             assert r["roll_ev"] > r["hold_ev"], (
                 f"recommend=True but roll_ev {r['roll_ev']} <= hold_ev {r['hold_ev']}"

@@ -11,6 +11,7 @@ full 35-date grid in the per-PR lane. The full regime-stratified result lives in
 from __future__ import annotations
 
 import importlib.util
+import math
 from pathlib import Path
 
 import pytest
@@ -38,7 +39,7 @@ def test_wilson_brackets_known_proportion(w3) -> None:
     assert 0.0 <= lo <= 0.57 <= hi <= 1.0
     assert 0.46 < lo < 0.49 and 0.65 < hi < 0.67
     # degenerate cases
-    assert w3.wilson(0, 0) != w3.wilson(0, 0) or True  # NaN tuple, no crash
+    assert all(math.isnan(x) for x in w3.wilson(0, 0))  # no trials: a NaN pair, no crash
     lo0, hi0 = w3.wilson(0, 30)
     assert lo0 == 0.0 and 0.0 < hi0 < 0.2
 

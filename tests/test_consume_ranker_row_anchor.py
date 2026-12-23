@@ -238,8 +238,10 @@ class TestRealRankerRoundTrips:
 class TestEmptyRankerOutput:
     """An impossible ``min_ev_dollars`` threshold yields zero rows; no
     ``consume_ranker_row`` call is made; tracker state is unchanged.
-    Pins the empty-universe handling on the real ranker."""
+    Pins the empty-universe handling on the real ranker. Without data the
+    ranker is empty anyway, so the floor is tested only where data is."""
 
+    @pytest.mark.requires_data
     def test_impossible_min_ev_returns_empty_then_no_position_changes(self):
         runner = WheelRunner()
         df = runner.rank_candidates_by_ev(

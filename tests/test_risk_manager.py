@@ -902,13 +902,20 @@ class TestOptimizePositionWeights:
         # All weights >= 0
         assert all(w >= 0 for w in weights.values())
 
+    @pytest.mark.xfail(
+        strict=True,
+        reason=(
+            "optimize_position_weights renormalises after clamping, so a weight can end above "
+            "max_weight (B is 0.507 here with max_weight=0.5)"
+        ),
+    )
     def test_max_weight_clamped(self):
         rng = np.random.default_rng(0)
         df = pd.DataFrame(rng.standard_normal((100, 2)), columns=["A", "B"])
         weights = optimize_position_weights(["A", "B"], df, max_weight=0.5, min_weight=0.05)
-        # All weights >= 0
+        # The docstring promises a maximum weight per symbol.
         for w in weights.values():
-            assert w <= 1.0  # at minimum, total normalised
+            assert w <= 0.5 + 1e-9
 
 
 # =============================================================================

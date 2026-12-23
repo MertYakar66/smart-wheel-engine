@@ -404,13 +404,16 @@ def test_module_not_consumed_by_production():
         Path("engine/risk_manager.py"),
         Path("data/consolidated_loader.py"),
     ]
-    for path in forbidden:
-        if path.exists():
-            text = path.read_text(encoding="utf-8", errors="ignore")
-            assert "broad_pull_loaders" not in text, (
-                f"{path} imports/references broad_pull_loaders — that is EV-moving "
-                f"Phase 1-3 wiring, out of scope for Phase 0B"
-            )
+    repo = Path(__file__).resolve().parents[1]
+    for rel in forbidden:
+        path = repo / rel
+        # A renamed or removed module fails here instead of passing unread.
+        assert path.is_file(), f"{rel} is not there: update the forbidden list deliberately"
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        assert "broad_pull_loaders" not in text, (
+            f"{rel} imports/references broad_pull_loaders — that is EV-moving "
+            f"Phase 1-3 wiring, out of scope for Phase 0B"
+        )
 
 
 # ===================================================================== #

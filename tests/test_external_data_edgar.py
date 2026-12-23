@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import time
+import types
+
 import pandas as pd
 import pytest
 import requests_mock as rm_module
 
+from engine.external_data import edgar_adapter
 from engine.external_data.edgar_adapter import _EDGAR_BASE, EDGARAdapter
 
 COMPANY_TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
@@ -165,13 +169,21 @@ class TestInsiderActivitySignal:
 
 
 class TestRateLimiting:
-    def test_min_interval_sleep_runs(self, mock: rm_module.Mocker):
-        # Just verify the _sleep_if_needed branch is exercised; we keep
-        # the interval tiny so this stays fast.
+    def test_min_interval_sleep_runs(self, mock: rm_module.Mocker, monkeypatch):
+        # The first call has no earlier one to wait for; the second, made at once,
+        # sleeps for what is left of the interval. The adapter's clock is real and
+        # its sleep is recorded, not slept, so the test does not wait.
         mock.get(COMPANY_TICKERS_URL, json=_ticker_index())
-        adapter = EDGARAdapter(min_interval_s=0.001)
+        slept: list[float] = []
+        monkeypatch.setattr(
+            edgar_adapter, "time", types.SimpleNamespace(time=time.time, sleep=slept.append)
+        )
+        adapter = EDGARAdapter(min_interval_s=60.0)
         adapter._sleep_if_needed()
+        assert slept == []
         adapter._sleep_if_needed()  # second call hits the sleep branch
+        assert len(slept) == 1
+        assert 0.0 < slept[0] <= 60.0
 
 
 # =========================================================================

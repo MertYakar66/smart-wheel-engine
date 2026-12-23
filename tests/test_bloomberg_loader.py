@@ -341,12 +341,11 @@ class TestEarningsLoader:
 
         features = compute_earnings_features("AAPL", earnings, ohlcv)
 
-        # May be None if OHLCV doesn't overlap with earnings dates
-        # but the function should not crash
-        if features is not None:
-            assert "symbol" in features
-            assert "historical_avg_move" in features
-            assert "iv_rank_52w" in features
+        # The sample OHLCV overlaps the sample earnings dates, so features come back.
+        assert features is not None
+        assert "symbol" in features
+        assert "historical_avg_move" in features
+        assert "iv_rank_52w" in features
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -453,9 +452,9 @@ class TestRatesLoader:
 
         # Bloomberg gives 4.5-5.5 percentage, should be 0.045-0.055
         rate_cols = [c for c in df.columns if c.startswith("rate_")]
-        if rate_cols:
-            for col in rate_cols:
-                assert df[col].max() < 1.0
+        assert rate_cols, "no rate_ column: nothing to check"
+        for col in rate_cols:
+            assert df[col].max() < 1.0
 
     def test_get_current_rate(self, sample_rates_csv):
         """Should return most recent rate."""

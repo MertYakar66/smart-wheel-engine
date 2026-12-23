@@ -470,12 +470,16 @@ class TestOptionPremiumAccessor:
 # ---------------------------------------------------------------------------
 
 
+def _aapl_2023_partitions() -> list[Path]:
+    return sorted((_LARDER / "ticker=AAPL").glob("expiration=2023*/data.parquet"))
+
+
 @pytest.mark.skipif(
-    not (_LARDER / "ticker=AAPL").exists(),
-    reason="Theta option-history larder not present (laptop/sandbox-only)",
+    not _aapl_2023_partitions(),
+    reason="no 2023 AAPL partition in the Theta option-history larder (the test needs one)",
 )
 def test_distill_real_aapl_partition():
-    parts = sorted((_LARDER / "ticker=AAPL").glob("expiration=2023*/data.parquet"))
+    parts = _aapl_2023_partitions()
     assert parts, "expected at least one 2023 AAPL expiration partition"
     raw = pd.read_parquet(parts[len(parts) // 2])
     out = prod.distill_expiration_frame(raw)

@@ -156,13 +156,17 @@ panels keyed by `(ticker, period, announcement_date)`. The
 
 ## 5. Refresh procedures
 
+**No row of this table is a routine today.** The held files are frozen, and no
+puller runs against a real source before the first update D40 plans (its point 1).
+The table says what each command does, not that it is due.
+
 | Refresh | Command | Frequency | Notes |
 |---|---|---|---|
-| Theta full pull | `python scripts/pull_all.py` | daily on laptop | requires Terminal up; ~8 hours wall clock; see `THETA_USAGE.md` §20 |
+| Theta full pull | `python scripts/pull_all.py` | none: the subscription has lapsed (D34) | cannot be run again; the held files are kept like Bloomberg's |
 | yfinance fundamentals + earnings | `python scripts/pull_fundamentals_yf.py`, `pull_earnings_yf.py` | weekly | refreshes the CSVs under the data root; the manifest is not rebuilt afterwards until the Operator's word (below) |
 | Treasury yields | `python scripts/pull_treasury_yields_yf.py` | weekly | refreshes `treasury_yields.csv` |
 | Feature shards | `python scripts/backfill_features.py` | when feature def changes | regenerates `data/features/`; AAPL stays as sample |
-| Bloomberg Terminal exports | Excel macros in `scripts/bloomberg_*.bas` | monthly | manual; produces fresh wide-format panels |
+| Bloomberg Terminal exports | Excel macros in `scripts/bloomberg_*.bas` | none: the Terminal is gone (D29) | cannot be run again; the panels are frozen at 2026-07-02 |
 | Theta capability probe | `python scripts/probe_theta_capabilities.py` | when tier coverage changes | regenerates `data_processed/theta_capabilities.json` (the tier map). Run if the file is absent or after a Theta v3 plan change. |
 
 The yfinance refreshes mutate the CSVs under the data root in place.
@@ -176,14 +180,15 @@ amendment of 2026-11-17; D31 as amended by D40). `build` waits for its
 guard, which keeps account folders, credential-named files and links
 out of the manifest, with its test (`scripts/data_manifest.py`,
 `tests/test_data_manifest_guard.py`), and for the Operator's word; the
-guard alone gives no word. Under the nightly refresh D40 plans, a
-weekly `build` by pull request over a named list of paths takes the
+guard alone gives no word. The guard looks only into the folders its list
+`LISTED` names, those of today's rows, and refuses private names inside
+them. Under the nightly refresh D40 plans, a weekly `build` by pull
+request over a named list of paths takes the
 place of "every refresh ends with `build`", once the guard and its test
 are on `main`: the Operator's yes to D40 is their word for that `build`,
 over the named paths only, and its pull request merges only while the
-Operator is present (D40 point 19). `build` has no named-list mode yet;
-that is D40's work. A `build` over the whole root still waits for the
-Operator's word. Until then, `check` against the manifest as it stands
+Operator is present (D40 point 19). D40's work adds its new stores to
+`LISTED`, by name. Until then, `check` against the manifest as it stands
 names the files a refresh changed.
 
 > **The `*_yf.csv` files are currently UNCONSUMED parallel files.** The

@@ -16,9 +16,9 @@ Format: `Added` / `Changed` / `Fixed` / `Deprecated` / `Docs` /
 
 ## 2026-12-23 — clean-up package 1: safety (desktop)
 
-**Added** — `scripts/data_manifest.py`: a guard keeps account folders, credential-named files and links out of
-the data manifest, and every command refuses a manifest that carries one (D40 point 19), with
-`tests/test_data_manifest_guard.py`. It does not authorize a `build`.
+**Added** — `scripts/data_manifest.py`: a guard for the data manifest (D40 point 19). `build` looks only into the
+folders of a named list and refuses account and credential names inside them, and every command refuses a manifest
+that names a private path. Its tests are `tests/test_data_manifest_guard.py`. It does not authorize a `build`.
 
 **Fixed** — `docs/PRODUCTION_READINESS.md` opens with "Not cleared for real trades: #625 is open" and names what
 the validation phase contradicts. `docs/LAPTOP_SETUP.md`, `docs/DATA_POLICY.md`,

@@ -1,28 +1,22 @@
 """scripts/data_manifest.py — the private-files guard, on temporary roots only.
 
-D29's amendment of 2026-11-17, D31 as amended by D40, and D40 point 19 hold every
-``build`` back until a guard keeps account files and credential-named files out of
-``data/DATA_MANIFEST.json``, "with a test that proves it". These are the tests.
+D40 point 19 holds every ``build`` back until the walker skips account folders and
+credential-named files, "with a test that proves it". These are the tests.
 
-Pins: ``private_reason`` names the account fence ``data_processed/ibkr/`` in any case
-and with either separator, the other account names (also fused with digits, and in the
-other spellings research's review T13 and test-audit's probe found, an account's tax
-records among them), "pm-private" in any spelling, and an IBKR
-account id (individual, advisor or demo), and the credential names, suffixes and words,
-a copy or backup judged as its original ("key - Copy.json", "Copy of .pgpass"), and
-leaves ordinary data names alone ("tokenizer.json", "income_statement_2025.csv"); ``build``
-never lists a file under a private folder or with a private name, whatever
-``WALK_DIRS`` names, never follows a symbolic link or a junction, and says how many
-paths it left out, by reason, never their names; ``build`` refuses to write a manifest
-that would still carry a private path and leaves the old one as it was; ``check
---extra`` never names a private file; every command refuses a manifest that carries a
-private path, without naming it; and the committed ``data/DATA_MANIFEST.json`` carries
-none.
+- **The list.** ``build`` and ``check --extra`` look only into the folders ``LISTED``
+  names; today's rows are all in them.
+- **The names.** ``private_reason`` knows account and credential names in any spelling a
+  person or a program would use, copies and packed files among them, and leaves ordinary
+  data names alone.
+- **Links.** A symbolic link or a junction is never followed.
+- **What is said.** Counts by reason, never a name.
+- **What is refused.** A manifest that names a private path, to write or to use, and a root
+  inside a private folder.
 
-Every root here is built under pytest's ``tmp_path`` and passed with ``--root``, and
-every manifest is written with ``--out``: no test reads ``SWE_DATA_ROOT`` or writes the
-committed manifest. The account ids are made at run time from two halves, so no
-account-shaped text sits in the repository.
+Every root is made under a temporary folder and passed with ``--root``, and every manifest
+is written with ``--out``: no test reads ``SWE_DATA_ROOT`` or writes the committed manifest.
+The account ids are made at run time from two halves, so no account-shaped text sits in the
+repository.
 """
 
 from __future__ import annotations
@@ -43,6 +37,7 @@ dm = importlib.util.module_from_spec(_SPEC)
 assert _SPEC.loader is not None
 _SPEC.loader.exec_module(dm)
 
+
 _ID = "U" + "1234567"  # account-shaped, synthetic, assembled here
 _PAPER_ID = "DU" + "7654321"
 _FA_ID = "F" + "1234567"  # an advisor (FA) account id
@@ -57,23 +52,38 @@ _PUBLIC = {
     "data_processed/trade_universe/universe.csv": b"ticker\nAAPL\n",
 }
 _PRIVATE = {
-    # account folders: never entered
-    "data_processed/ibkr/positions.csv": b"synthetic\n",
-    "data_processed/ibkr/2026/statement.xml": b"<synthetic/>\n",
-    "data_raw/accounts/summary.csv": b"synthetic\n",
-    # credential folders and files: never listed
-    "data/secrets/notes.csv": b"synthetic\n",
+    # in listed folders: the names keep them out
+    "data/bloomberg/ibkr/positions.csv": b"synthetic\n",  # a folder, never entered
+    "data_raw/yfinance/accounts/summary.csv": b"synthetic\n",  # a folder, never entered
+    f"data_raw/ohlcv/{_ID}_2026.csv": b"synthetic\n",
+    "data/bloomberg/AccountStatement.csv": b"synthetic\n",
+    "data/features/secrets/notes.csv": b"synthetic\n",  # a folder, never entered
     "data/bloomberg/flex_credentials.json": b"{}\n",
     "data/bloomberg/.env": b"SYNTHETIC=1\n",
-    "data_archive/old-branch/rclone.conf": b"[synthetic]\n",
-    # an account-named file in an ordinary folder
-    f"data_raw/statements/{_ID}_2026.csv": b"synthetic\n",
+    "data_archive/data-drive-migration/rclone.conf": b"[synthetic]\n",
+    # in folders that are not listed: never looked at
+    "data_processed/ibkr/positions.csv": b"synthetic\n",
+    "data_processed/ibkr/2026/statement.xml": b"<synthetic/>\n",
+    "data_archive/drive-legacy/plain_name.csv": b"synthetic\n",
+    "data/plain_name.csv": b"synthetic\n",
 }
-# One count per folder pruned or file refused: the ibkr and accounts folders and the
-# account-named file; the secrets folder and the three credential files.
-_EXPECTED_LEFT_OUT = "guard: left out 7 path(s) (account 3, credential 4; names not shown)"
+# One count per folder not entered or file refused.
+_EXPECTED_LEFT_OUT = (
+    "guard: left out 11 path(s) (account 4, credential 4, not listed 3; names not shown)"
+)
 # Words that would betray a private path in any output.
-_TELLTALES = ("positions", "statement", "summary", "notes.csv", "flex_cred", "rclone", ".env", _ID)
+_TELLTALES = (
+    "positions",
+    "statement",
+    "Statement",
+    "summary",
+    "notes.csv",
+    "flex_cred",
+    "rclone",
+    ".env",
+    "plain_name",
+    _ID,
+)
 
 
 def _write(root: Path, files: dict[str, bytes]) -> None:
@@ -123,7 +133,6 @@ def _paths(out: Path) -> set[str]:
         f"data_raw/statements/{_ID}_2026.csv",
         f"data_raw/{_PAPER_ID.lower()}.xml",
         "data/ｉｂｋｒ/x.csv",  # full-width letters
-        # test-audit's gaps G4 and G5 (review of 910f4f39a)
         "data_raw/interactive_brokers/x.csv",
         "data_raw/IB/x.csv",
         "data_raw/tws/x.csv",
@@ -134,7 +143,6 @@ def _paths(out: Path) -> set[str]:
         "data/nav_history.csv",
         "data/balances.csv",
         f"data_raw/Statement20260101{_ID}.csv",  # an account id fused into a word
-        # research's review T13 (2026-11-25): account words fused with digits
         "data/positions2026.csv",
         "data/positions20261124.csv",
         "data/pnl2026q4.csv",
@@ -168,7 +176,6 @@ def _paths(out: Path) -> set[str]:
         "data/net_liquidation.csv",
         "data/trade_confirmations.csv",
         "data/InteractiveBrokers/x.csv",
-        # test-audit's second probe (2026-11-25): tax and income records of an account
         "data/AccountSummary.html",
         "data/dividends_received.csv",
         "data/DividendsReceived2026.csv",
@@ -182,16 +189,34 @@ def _paths(out: Path) -> set[str]:
         "data/1099b_2025.pdf",
         "data/1099-DIV_2025.pdf",
         "data/W-8BEN_2026.pdf",
-        # test-audit's remark: a 1099 with its year is the same record
         "data/1099_2025.pdf",
         "data/2025_1099.pdf",
         "data/1099-2024-composite.pdf",
-        # test-audit's 1099 names: "Form1099", the plural, and "1099 tax"
         "data/Form1099_2025.pdf",
         "data/Form1099-B_2025.pdf",
         "data/1099s_2025.pdf",
         "data/1099_tax_2025.pdf",
         "data/DailyPnL.csv",  # "pnl" inside a word, which no English word holds
+        # words that only their capitals keep apart, or nothing does
+        "data/AccountStatement.pdf",
+        "data/accountstatement.pdf",
+        "data/BrokerageStatement.pdf",
+        "data/OpenPositions.xml",
+        "data/TradeConfirms.xml",
+        "data/trade_confirms.xml",
+        "data/MyFlexQuery.xml",
+        "data/myflexquery.xml",
+        "data/MyIBKRData.csv",
+        "data/myibkrdata.csv",
+        "data/ChangeInNAV.csv",
+        "data_raw/\u0130BKR/x.csv",  # a capital I with a dot
+        "data/AccountStatement.pdf.zip",
+        # an account id after a word, and with a separator inside
+        f"data/Statement{_ID}.csv",
+        f"data/statement{_ID.lower()}.csv",
+        "data/U-" + "1234567.csv",
+        "data/U_" + "1234567.csv",
+        "data/DU " + "7654321.csv",
         "data/realizedpnl.csv",
     ],
 )
@@ -222,13 +247,11 @@ def test_account_paths_are_private(rel):
         "data/secrets/x.csv",
         "data/passwords.txt",
         "data\\Credentials\\x.csv",
-        # test-audit's gaps G1 to G3 (review of 910f4f39a)
         "data/prod.env",
         "data/rclone.conf.bak",
         "data/rclone (1).conf",
         "data/id_rsa.bak",
         "data/key.json",
-        # research's review T13 (2026-11-25): copies as Windows Explorer and backups name them
         "data/.env - Copy",
         "data/.env - Copy (2)",
         "data/.netrc - Copy",
@@ -248,7 +271,17 @@ def test_account_paths_are_private(rel):
         "data/kubeconfig",
         "data/.boto",
         "data/auth2026.json",  # a short credential word fused with digits
-        # test-audit's second probe (2026-11-25): an env file without its dot, backed up
+        # a key by the last word of its name, a packed file, a tool's own folder
+        "data/theta_key.txt",
+        "data/gcp-key.json",
+        "data/ThetaKey.txt",
+        "data/passphrase.txt",
+        "data/server.pem.gz",
+        "data/prod.env.zip",
+        "data/rclone.conf.7z",
+        "data/.ssh/config",
+        "data/.aws/config",
+        "data/KEY.json",
         "data/env.backup",
         "data/env.bak",
         "data/env (1)",
@@ -269,6 +302,18 @@ def test_credential_paths_are_private(rel):
         "data_raw/yfinance/credit_spreads.csv",
         "data/accounting_ratios.csv",
         "data/key_dates.csv",
+        # KeyCorp and Keysight in the per-ticker stores
+        "data_processed/option_premium/KEY.parquet",
+        "data_processed/option_premium/KEYS.parquet",
+        "data/bloomberg/per_name/KEY.csv",
+        "data/bloomberg/per_name/KEYS.csv.gz",
+        "data/features/regime/ticker=KEY/part.parquet",
+        "data/features/regime/ticker=KEYS/part.parquet",
+        # a ticker, or a word that ends like an id's first letter, beside a date
+        "data_raw/ohlcv/F_20260102.csv",
+        "data_raw/ohlcv/U-20260102.csv",
+        "data_raw/ohlcv/etf20260102.csv",
+        "data_raw/vendor/etf_1234567.csv",
         "data_raw/U_ticks.csv",
         "data_archive/backup-drive-tier-c-2026-07-22/data/x.csv",
         # words ordinary market and fundamentals data also uses stay public
@@ -276,7 +321,6 @@ def test_credential_paths_are_private(rel):
         "data_raw/vendor/orders_book.csv",
         "data/fundamentals/balance_sheet.csv",
         "data/fundamentals/income_statement.csv",
-        # research's review T13 (2026-11-25): names the wider rules must still leave alone
         "data/nlp/tokenizer.json",
         "data/nlp/tokenisation_rules.json",
         "data/keyboard_layout.json",
@@ -291,7 +335,6 @@ def test_credential_paths_are_private(rel):
         "data_raw/sec/insider_transactions.csv",
         "data_raw/fed/bank_holding_companies.csv",
         "data_raw/vendor/trading_session_stats.csv",
-        # test-audit's second probe: the new tax-record and env rules leave these alone
         "data/fundamentals/dividends.csv",
         "data/fundamentals/dividend_history.csv",
         "data/fundamentals/cost_of_capital.csv",
@@ -338,17 +381,41 @@ def test_build_says_when_it_left_nothing_out(tmp_path, capsys):
 @pytest.mark.parametrize("name", ["ibkr", "IBKR", "Ibkr", "iBkR", "IBKR_flex", "ibkr-2026"])
 def test_the_account_fence_is_left_out_in_any_case(tmp_path, name, capsys):
     root = _root(tmp_path, private=False)
-    _write(root, {f"data_processed/{name}/positions.csv": b"synthetic\n"})
+    _write(root, {f"data/bloomberg/{name}/positions.csv": b"synthetic\n"})
     out = tmp_path / "m.json"
     assert _build(root, out) == 0
     assert _paths(out) == set(_PUBLIC)
     assert "account 1" in capsys.readouterr().out
 
 
-def test_the_guard_holds_whatever_walk_dirs_names(tmp_path, monkeypatch, capsys):
-    """A walk list that names the account fence itself still lists nothing in it."""
+def test_only_listed_folders_are_looked_into(tmp_path, monkeypatch, capsys):
+    """An ordinary name outside the list stays out; on the list, the same file is a row."""
+    root = _root(tmp_path, private=False)
+    _write(root, {"data_raw/new_store/2026/quotes.csv": b"date\n2026-01-05\n"})
+    out = tmp_path / "m.json"
+    assert _build(root, out) == 0
+    assert _paths(out) == set(_PUBLIC)
+    assert "(not listed 1; names not shown)" in capsys.readouterr().out
+    monkeypatch.setattr(dm, "LISTED", (*dm.LISTED, "data_raw/new_store"))
+    assert _build(root, out) == 0
+    assert _paths(out) == set(_PUBLIC) | {"data_raw/new_store/2026/quotes.csv"}
+
+
+def test_a_rebuild_keeps_the_rows_the_manifest_already_has(tmp_path):
+    """A row outside the list is not dropped in silence when the manifest is built again."""
+    root = _root(tmp_path, private=False)
+    kept = "data_archive/older_store/x.csv"
+    _write(root, {kept: b"x\n", "data_archive/older_store/new.csv": b"y\n"})
+    out = tmp_path / "m.json"
+    row = {"path": kept, "size": 2, "sha256": "0" * 64, "group": "archive"}
+    out.write_text(json.dumps({"schema": dm.SCHEMA, "files": [row]}), encoding="utf-8")
+    assert _build(root, out) == 0
+    assert _paths(out) == set(_PUBLIC) | {kept}
+
+
+def test_the_names_hold_even_when_the_list_names_the_fence(tmp_path, monkeypatch, capsys):
     root = _root(tmp_path)
-    monkeypatch.setattr(dm, "WALK_DIRS", ("data_processed/ibkr", "data_processed"))
+    monkeypatch.setattr(dm, "LISTED", ("data_processed", "data_processed/ibkr"))
     out = tmp_path / "m.json"
     assert _build(root, out) == 0
     assert _paths(out) == {"data_processed/trade_universe/universe.csv"}
@@ -364,7 +431,7 @@ def test_build_refuses_to_write_a_manifest_that_would_carry_a_private_path(
     out.write_text("the manifest before\n", encoding="utf-8")
     leak = "data_processed/ibkr/positions.csv"
 
-    def leaky_walk(root_, left_out=None):
+    def leaky_walk(root_, left_out=None, rows=()):
         yield leak, root_ / leak
 
     monkeypatch.setattr(dm, "iter_root_files", leaky_walk)
@@ -386,7 +453,7 @@ def test_build_never_follows_a_symbolic_link(tmp_path, capsys):
     root = _root(tmp_path)
     fence = root / "data_processed" / "ibkr"
     _link_or_skip(fence / "positions.csv", root / "data" / "bloomberg" / "linked.csv")
-    _link_or_skip(fence, root / "data" / "mirror")
+    _link_or_skip(fence, root / "data" / "bloomberg" / "mirror")
     out = tmp_path / "m.json"
     assert _build(root, out) == 0
     assert _paths(out) == set(_PUBLIC)
@@ -398,7 +465,7 @@ def test_build_never_follows_a_symbolic_link(tmp_path, capsys):
 def test_build_never_follows_a_junction(tmp_path, capsys):
     winapi = pytest.importorskip("_winapi")
     root = _root(tmp_path)
-    junction = root / "data" / "junction"
+    junction = root / "data" / "bloomberg" / "junction"
     winapi.CreateJunction(str(root / "data_processed" / "ibkr"), str(junction))
     try:
         out = tmp_path / "m.json"
@@ -420,32 +487,81 @@ def test_check_extra_never_names_a_private_file(tmp_path, capsys):
     assert dm.main(["check", "--root", str(root), "--manifest", str(out), "--extra"]) == 0
     text = capsys.readouterr().out
     assert "EXTRA      data/bloomberg/new_panel.csv" in text
-    assert "extra data files under the root not in the manifest: 1" in text
+    assert "extra data files in the listed folders, not in the manifest: 1" in text
     assert _EXPECTED_LEFT_OUT in text
     for word in _TELLTALES:
         assert word not in text
 
 
-@pytest.mark.parametrize("command", ["check", "census", "materialize"])
-def test_every_command_refuses_a_manifest_that_carries_a_private_path(tmp_path, command):
+_FENCED = "data_processed/ibkr/positions.csv"
+
+
+def _carry_private(manifest: dict, where: str) -> None:
+    if where == "path":
+        row = {"path": _FENCED, "size": 10, "sha256": "0" * 64, "group": "x"}
+        manifest["files"].append(row)
+    elif where == "git_path":
+        manifest["files"][0]["git_path"] = _FENCED
+    else:
+        manifest["frontier"] = {"prices": {"path": _FENCED, "last_date": "2026-01-02"}}
+
+
+@pytest.mark.parametrize("where", ["path", "git_path", "frontier"])
+@pytest.mark.parametrize("command", ["check", "census", "materialize", "build"])
+def test_every_command_refuses_a_manifest_that_names_a_private_path(
+    tmp_path, command, where, capsys
+):
     root = _root(tmp_path, private=False)
     out = tmp_path / "m.json"
     assert _build(root, out) == 0
     m = json.loads(out.read_text(encoding="utf-8"))
-    m["files"].append(
-        {"path": "data_processed/ibkr/positions.csv", "size": 10, "sha256": "0" * 64, "group": "x"}
-    )
-    out.write_text(json.dumps(m), encoding="utf-8")
+    _carry_private(m, where)
+    before = json.dumps(m)
+    out.write_text(before, encoding="utf-8")
+    capsys.readouterr()
+    if command == "build":
+        assert _build(root, out) == 2
+        message = capsys.readouterr().err
+        assert "already carries 1 private path(s)" in message
+        assert out.read_text(encoding="utf-8") == before
+    else:
+        with pytest.raises(SystemExit) as exc:
+            dm.main([command, "--root", str(root), "--manifest", str(out)])
+        message = str(exc.value)
+        assert "carries 1 private path(s)" in message
+    assert "positions" not in message
+
+
+@pytest.mark.parametrize("command", ["build", "check", "census", "materialize"])
+@pytest.mark.parametrize("folder", ["data_processed/ibkr", "pm-private/copy", "IBKR export"])
+def test_no_command_takes_a_root_in_a_private_folder(tmp_path, command, folder):
+    root = tmp_path / folder
+    _write(root, _PUBLIC)
+    out = tmp_path / "m.json"
+    where = "--out" if command == "build" else "--manifest"
     with pytest.raises(SystemExit) as exc:
-        dm.main([command, "--root", str(root), "--manifest", str(out)])
-    message = str(exc.value)
-    assert "carries 1 private path(s)" in message and "positions" not in message
+        dm.main([command, "--root", str(root), where, str(out)])
+    assert "refused" in str(exc.value) and folder.split("/")[-1] not in str(exc.value)
+    assert not out.exists()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="junctions are a Windows feature")
+def test_a_junction_to_a_private_folder_is_not_a_root(tmp_path):
+    winapi = pytest.importorskip("_winapi")
+    _write(tmp_path / "data_processed" / "ibkr", _PUBLIC)
+    junction = tmp_path / "plain"
+    winapi.CreateJunction(str(tmp_path / "data_processed" / "ibkr"), str(junction))
+    try:
+        with pytest.raises(SystemExit):
+            _build(junction, tmp_path / "m.json")
+    finally:
+        os.rmdir(junction)  # removes the junction only, never its target
 
 
 @pytest.mark.skipif(
     not (_REPO / "data" / "DATA_MANIFEST.json").exists(), reason="manifest not committed"
 )
-def test_the_committed_manifest_carries_no_private_path():
-    m = dm.load_manifest(_REPO / "data" / "DATA_MANIFEST.json")  # refuses one that does
+def test_the_committed_manifest_passes_both_locks():
+    m = dm.load_manifest(_REPO / "data" / "DATA_MANIFEST.json")  # refuses a private path
     assert m["files"]
-    assert [f["path"] for f in m["files"] if dm.private_reason(f["path"])] == []
+    assert [f["path"] for f in m["files"] if not dm._is_listed(f["path"], folder=False)] == []

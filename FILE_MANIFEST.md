@@ -484,13 +484,13 @@ OHLCV / option-chain fixtures live under the data root, listed in
 | `engine/features/technical.py` | `TechnicalFeatures` — SMA/EMA/RSI/MACD/Bollinger/ATR/Hurst indicators. |
 | `engine/features/volatility.py` | `VolatilityFeatures` — realised-vol estimators and IV rank/percentile. |
 | `engine/paths.py` | The data root: `SWE_DATA_ROOT` re-roots `data/`, `data_raw/`, `data_processed/` (unset → unchanged legacy paths); the narrower `SWE_*_DIR` overrides keep winning (D31). |
-| `engine/features/options.py` | `OptionsFeatures` — flow ratios, P(profit), expected move, premium yield. |
+| `engine/features/options.py` | `OptionsFeatures` — put/call and open-interest flow, unusual volume, skew, expected crush and move. |
 | `engine/features/dynamics.py` | `OptionsDynamics` — change-based features (ΔOI, ΔIV, Δskew). |
-| `engine/features/events.py` | `EventVolatility` — earnings/macro IV ramp and crush, gap distribution. |
+| `engine/features/events.py` | `EventVolatility` — days to and since an event, IV ramp and crush, price gap, drift after it. |
 | `engine/features/regime.py` | `RegimeDetector` — trend/vol/liquidity regime classification. |
 | `engine/features/vol_edge.py` | `VolatilityEdge` — IV-RV spread/ratio/zscore and composite edge score. |
 | `engine/features/labels.py` | `LabelGenerator` — ML training labels (CSP outcome, forward returns, touch). |
-| `engine/features/assignment.py` | `AssignmentFeatures` — probability-of-touch and roll-vs-assignment scoring. |
+| `engine/features/assignment.py` | `AssignmentFeatures` — probability of touch and of early assignment, moneyness, days to the danger zone. |
 
 ## `notebooks/`
 

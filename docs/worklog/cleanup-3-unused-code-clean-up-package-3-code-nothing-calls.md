@@ -6,7 +6,7 @@ status: in-flight
 terminal: desktop
 decisions: [D10, D29]
 date: 2026-12-23
-headline: 72 functions and classes with no caller removed from data/, engine/ and utils/, and four package files stop re-exporting; no calculation, data read or model changes
+headline: 72 functions and classes with no caller removed from data/ (55) and engine/ (17), and four package files stop re-exporting; no calculation, data read or model changes
 surface: [data/, engine/features/, engine/external_data/, engine/performance_metrics.py, engine/data_connector.py, engine/risk_manager.py, utils/]
 ---
 
@@ -20,7 +20,7 @@ such as `check_freshness` suggests a check that never runs.
 
 ## How we fixed it
 
-- **Functions and classes with no caller, 72 in all.** `data/`: the 27 `load_<name>` wrappers (`load(name)` does
+- **Functions and classes with no caller, 72 in all: 55 in `data/`, 17 in `engine/`.** `data/`: the 27 `load_<name>` wrappers (`load(name)` does
   the same), six accessors, seven pipeline methods, four feature-store methods, five quality functions, six
   schema classes. `engine/`: thirteen feature methods, three report functions and one connector helper.
 - **Package files that re-exported names nobody imported from them:** `data`, `utils`, `engine.features` and
@@ -41,5 +41,13 @@ such as `check_freshness` suggests a check that never runs.
 
 ## Unresolved / handoff
 
+- **Three safety checks exist that nothing in the engine calls. Whether they should be called is the Operator's
+  question.** `check_freshness`, removed here, was the only check in `data/quality.py` of a data date against the
+  clock. `check_stale_quotes` in the same file stays; one test calls it. `RiskManager.check_limits`
+  (`engine/risk_manager.py`) stays; its tests and one smoke script call it, and its removed parameter
+  `proposed_trade` suggested a check before a trade that the body never made.
+- Loaded or written, but never read since this package: `_macro_df` and `_vix_term_df` in
+  `data/consolidated_loader.py`, and the lineage file `FeatureStore.save_lineage` writes. They were left, because
+  taking them out changes what is read from or written to disk.
 - A private script outside this repository that imports one of these names would break. None was searched.
 - The three core files (`ev_engine`, `wheel_runner`, `candidate_dossier`) were left alone.

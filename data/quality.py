@@ -960,6 +960,3 @@ class DataQualityFramework:
             "issues": issues,
             "validation_count_24h": len(recent_validations),
         }
-
-
-# Convenience functions

@@ -3,7 +3,6 @@ Assignment Risk Features - Critical for wheel strategy
 
 Your wheel strategy DEPENDS on understanding assignment risk:
 - When will you get assigned?
-- Should you roll or take assignment?
 - What's the probability of touch?
 
 This module quantifies assignment risk.
@@ -22,7 +21,6 @@ class AssignmentFeatures:
     - Probability of touch (will price reach strike?)
     - Early assignment likelihood (dividend + rate driven)
     - ITM depth and moneyness path
-    - Roll vs assignment decision inputs
     """
 
     @staticmethod

@@ -19,8 +19,8 @@ class EventVolatility:
     Key patterns:
     1. Pre-event IV ramp
     2. Post-event IV crush
-    3. Price gap distribution
-    4. Event surprise magnitude
+    3. Price gap over the event
+    4. Post-event drift
 
     Use these to decide:
     - Avoid selling into events (high gap risk)
@@ -172,17 +172,13 @@ class EventVolatility:
         Returns:
             -1 = Danger zone (avoid new positions)
              0 = Normal
-        (1, the post-event opportunity zone, is not set here: it needs the days
-        since the event, which are handled separately.)
+        The value 1, an opportunity zone after the event, is never set anywhere.
         """
         flag = pd.Series(0, index=days_to_event.index)
 
         # Danger zone: event within N days
         flag[days_to_event <= danger_zone] = -1
         flag[days_to_event == 0] = -1  # Event day
-
-        # Opportunity zone: right after event (use days_since)
-        # This needs days_since_event, handled separately
 
         return flag
 

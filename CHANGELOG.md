@@ -16,8 +16,8 @@ Format: `Added` / `Changed` / `Fixed` / `Deprecated` / `Docs` /
 
 ## 2026-12-23 — clean-up package 3: code nothing calls (desktop)
 
-**Removed** — 72 functions and classes with no caller in `data/`, `engine/` (outside the three core files) and
-`utils/`; three parameters no function read (`opportunity_zone`, `strike_pct`, `proposed_trade`); two tests that
+**Removed** — 72 functions and classes with no caller in `data/` and `engine/` (outside the three core files);
+three parameters no function read (`opportunity_zone`, `strike_pct`, `proposed_trade`); two tests that
 checked nothing else.
 
 **Changed** — `data`, `utils`, `engine.features` and `engine.external_data` re-export nothing: import from the

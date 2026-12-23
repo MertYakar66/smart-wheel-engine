@@ -26,6 +26,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -48,16 +49,16 @@ _PUBLIC = {
     "data/bloomberg/sp500_ohlcv.csv": b"date,ticker,close\n2026-01-02,AAPL,1\n",
     "data/bloomberg/deep/slice.csv.gz": b"\x1f\x8b" + b"x" * 50,
     "data_raw/bloomberg/ticks/SPY_ticks.csv.gz": b"\x1f\x8b" + b"y" * 20,
-    "data_raw/yfinance/credit_spreads.csv": b"date,spread\n2026-01-02,1.0\n",
+    "data_raw/yfinance/options/2025-11-22_ABBV.csv": b"strike,bid\n100,1.0\n",
     "data_processed/trade_universe/universe.csv": b"ticker\nAAPL\n",
 }
 _PRIVATE = {
     # in listed folders: the names keep them out
     "data/bloomberg/ibkr/positions.csv": b"synthetic\n",  # a folder, never entered
-    "data_raw/yfinance/accounts/summary.csv": b"synthetic\n",  # a folder, never entered
+    "data_raw/ohlcv/accounts/summary.csv": b"synthetic\n",  # a folder, never entered
     f"data_raw/ohlcv/{_ID}_2026.csv": b"synthetic\n",
     "data/bloomberg/AccountStatement.csv": b"synthetic\n",
-    "data/features/secrets/notes.csv": b"synthetic\n",  # a folder, never entered
+    "data/bloomberg/secrets/notes.csv": b"synthetic\n",  # a folder, never entered
     "data/bloomberg/flex_credentials.json": b"{}\n",
     "data/bloomberg/.env": b"SYNTHETIC=1\n",
     "data_archive/data-drive-migration/rclone.conf": b"[synthetic]\n",
@@ -119,6 +120,21 @@ def _paths(out: Path) -> set[str]:
     [
         "data_processed/ibkr/positions.csv",
         "DATA_PROCESSED/IBKR/positions.csv",
+        # the ticker's price files are let through in their stores only, by their exact names
+        "data/bloomberg/IBKR.csv",
+        "data_raw/ohlcv/ibkr.csv",
+        "data_raw/ohlcv/IBKR_2026.csv",
+        "data_raw/ohlcv/IBKR/x.csv",
+        "data_raw/ohlcv/old/FLEX.csv",
+        "data_raw/ohlcv/2025-11-22_IBKR.xml",
+        "data/features/regime/ticker=IBKR/positions.csv",
+        # an account word grown together with another, or shortened
+        "data/bloomberg/accountbalance.csv",
+        "data/bloomberg/mypositions.csv",
+        "data/bloomberg/realized_pl.csv",
+        "data/bloomberg/UnrealizedPL.csv",
+        "data/bloomberg/Acct1234567.csv",
+        "data/bloomberg/ibgateway.ini",
         "data_processed\\Ibkr\\positions.csv",
         "data_processed/iBkR_flex/q.xml",
         "data_raw/IBKR-2026-11/s.xml",
@@ -277,6 +293,7 @@ def test_account_paths_are_private(rel):
         "data/ThetaKey.txt",
         "data/passphrase.txt",
         "data/server.pem.gz",
+        "data/server.pem.txt",
         "data/prod.env.zip",
         "data/rclone.conf.7z",
         "data/.ssh/config",
@@ -309,6 +326,15 @@ def test_credential_paths_are_private(rel):
         "data/bloomberg/per_name/KEYS.csv.gz",
         "data/features/regime/ticker=KEY/part.parquet",
         "data/features/regime/ticker=KEYS/part.parquet",
+        # they, Interactive Brokers and Flex in the two stores of today's rows
+        "data_raw/ohlcv/IBKR.csv",
+        "data_raw/ohlcv/FLEX.csv",
+        "data_raw/yfinance/options/2025-11-22_KEY.csv",
+        "data_raw/yfinance/options/2025-11-22_KEYS.csv",
+        "data_raw/yfinance/options/2025-11-22_IBKR.csv",
+        "data_raw/yfinance/options/2025-11-22_FLEX.csv",
+        "data/features/regime/ticker=IBKR/data.parquet",
+        "data/features/regime/ticker=FLEX/data.parquet",
         # a ticker, or a word that ends like an id's first letter, beside a date
         "data_raw/ohlcv/F_20260102.csv",
         "data_raw/ohlcv/U-20260102.csv",
@@ -339,6 +365,8 @@ def test_credential_paths_are_private(rel):
         "data/fundamentals/dividend_history.csv",
         "data/fundamentals/cost_of_capital.csv",
         "data/environment_indicators.csv",
+        "data/realized_plot.csv",
+        "data/index_compositions.csv",
         "data/env_regime_labels.csv",
         "data/fund_realized_volatility.csv",
         "data/sp_nlp_sentiment.csv",
@@ -411,6 +439,88 @@ def test_a_rebuild_keeps_the_rows_the_manifest_already_has(tmp_path):
     out.write_text(json.dumps({"schema": dm.SCHEMA, "files": [row]}), encoding="utf-8")
     assert _build(root, out) == 0
     assert _paths(out) == set(_PUBLIC) | {kept}
+
+
+def test_a_rebuild_never_loses_a_row_in_silence(tmp_path, capsys):
+    """A file that is gone stops the build and is named; ``--drop-absent`` lets it go."""
+    root = _root(tmp_path, private=False)
+    out = tmp_path / "m.json"
+    assert _build(root, out) == 0
+    before = out.read_text(encoding="utf-8")
+    gone = "data_raw/bloomberg/ticks/SPY_ticks.csv.gz"
+    (root / gone).unlink()
+    capsys.readouterr()
+    assert _build(root, out) == 2
+    err = capsys.readouterr().err
+    assert "build refused: 1 row(s)" in err and f"LOST       {gone} (not in the root)" in err
+    assert out.read_text(encoding="utf-8") == before
+    assert dm.main(["build", "--root", str(root), "--out", str(out), "--drop-absent"]) == 0
+    assert "dropped 1 row(s)" in capsys.readouterr().out
+    assert _paths(out) == set(_PUBLIC) - {gone}
+
+
+def _refuses_rows_behind(root: Path, out: Path, capsys) -> None:
+    """The folder of a row became a link: even ``--drop-absent`` must not drop the row."""
+    before = out.read_text(encoding="utf-8")
+    capsys.readouterr()
+    for extra in ([], ["--drop-absent"]):
+        assert dm.main(["build", "--root", str(root), "--out", str(out), *extra]) == 2
+        assert "slice.csv.gz (there, but behind a link or left out)" in capsys.readouterr().err
+        assert out.read_text(encoding="utf-8") == before
+
+
+def test_rows_behind_a_symbolic_link_stop_the_build(tmp_path, capsys):
+    root = _root(tmp_path, private=False)
+    out = tmp_path / "m.json"
+    assert _build(root, out) == 0
+    deep, moved = root / "data" / "bloomberg" / "deep", tmp_path / "moved"
+    deep.rename(moved)
+    _link_or_skip(moved, deep)
+    _refuses_rows_behind(root, out, capsys)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="junctions are a Windows feature")
+def test_rows_behind_a_junction_stop_the_build(tmp_path, capsys):
+    winapi = pytest.importorskip("_winapi")
+    root = _root(tmp_path, private=False)
+    out = tmp_path / "m.json"
+    assert _build(root, out) == 0
+    deep, moved = root / "data" / "bloomberg" / "deep", tmp_path / "moved"
+    deep.rename(moved)
+    winapi.CreateJunction(str(moved), str(deep))
+    try:
+        _refuses_rows_behind(root, out, capsys)
+    finally:
+        os.rmdir(deep)  # removes the junction only, never its target
+
+
+@pytest.mark.parametrize("linked", ["file", "folder"])
+def test_the_frontier_is_never_read_through_a_link(tmp_path, monkeypatch, linked):
+    """The dated file, or a folder on the way to it, is a link: its date is not taken."""
+    root = _root(tmp_path, private=False)
+    dated = root / dm.FRONTIER_FILES[0][1]
+    link = dated if linked == "file" else dated.parent
+    assert dm.last_date_of(dated) == "2026-01-02"
+    monkeypatch.setattr(dm, "_is_link", lambda path: Path(path) == link)
+    out = tmp_path / "m.json"
+    assert _build(root, out) == 0
+    assert "frontier" not in json.loads(out.read_text(encoding="utf-8"))
+
+
+def test_a_junction_is_known_without_isjunction(tmp_path, monkeypatch):
+    """Python 3.11 has no os.path.isjunction: the reparse tag tells a junction."""
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    junction = tmp_path / "junction"
+    with monkeypatch.context() as m:
+        m.delattr(os.path, "isjunction", raising=False)
+        m.setattr(os.path, "islink", lambda path: False)
+        assert not dm._is_link(str(plain))
+        assert not dm._is_link(str(tmp_path / "absent"))
+        real = os.lstat
+        tagged = SimpleNamespace(st_reparse_tag=dm.JUNCTION_TAG)
+        m.setattr(os, "lstat", lambda path: tagged if Path(path) == junction else real(path))
+        assert dm._is_link(str(junction))
 
 
 def test_the_names_hold_even_when_the_list_names_the_fence(tmp_path, monkeypatch, capsys):
@@ -502,11 +612,23 @@ def _carry_private(manifest: dict, where: str) -> None:
         manifest["files"].append(row)
     elif where == "git_path":
         manifest["files"][0]["git_path"] = _FENCED
+    elif where == "git_source":
+        manifest["files"][0]["git_source"] = f"git:{_ID}-positions"
+    elif where == "git_sources":
+        manifest["git_sources"] = {f"git:{_ID}-positions": "0" * 40}
+    elif where == "frontier key":
+        last = {"path": "data/bloomberg/sp500_ohlcv.csv", "last_date": "2026-01-02"}
+        manifest["frontier"] = {f"positions {_ID}": last}
+    elif where == "drive":
+        manifest["drive"] = {f"positions of {_ID}": "folder-id"}
     else:
         manifest["frontier"] = {"prices": {"path": _FENCED, "last_date": "2026-01-02"}}
 
 
-@pytest.mark.parametrize("where", ["path", "git_path", "frontier"])
+@pytest.mark.parametrize(
+    "where",
+    ["path", "git_path", "git_source", "git_sources", "frontier", "frontier key", "drive"],
+)
 @pytest.mark.parametrize("command", ["check", "census", "materialize", "build"])
 def test_every_command_refuses_a_manifest_that_names_a_private_path(
     tmp_path, command, where, capsys
@@ -533,7 +655,10 @@ def test_every_command_refuses_a_manifest_that_names_a_private_path(
 
 
 @pytest.mark.parametrize("command", ["build", "check", "census", "materialize"])
-@pytest.mark.parametrize("folder", ["data_processed/ibkr", "pm-private/copy", "IBKR export"])
+@pytest.mark.parametrize(
+    "folder",
+    ["data_processed/ibkr", "pm-private/copy", "IBKR export", "accounts", "flex_exports", _ID],
+)
 def test_no_command_takes_a_root_in_a_private_folder(tmp_path, command, folder):
     root = tmp_path / folder
     _write(root, _PUBLIC)

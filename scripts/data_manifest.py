@@ -68,15 +68,22 @@ locks, the first one first:
 
 ``build`` and ``--extra`` say how many paths were left out, by reason, never
 their names. ``build`` refuses to write a manifest, and every command to use one,
-that names a private path as a row, as a row's ``git_path`` or in the frontier.
-No command takes a root in a folder named after an account store ("ibkr", "pm-private"
-and the other ``ACCOUNT_PHRASES``).
+that names a private path as a row, as a row's ``git_path`` or ``git_source``, or in
+the frontier, or that has an account id in a ``drive`` key. No command takes a root in
+a folder named after an account store ("ibkr", "pm-private", "accounts", "flex...") or
+an account id.
 
-What the guard cannot see: a private file with an ordinary name inside a listed
-folder, and a hard link to a private file under an ordinary name. A data file
-whose name only looks private is left out and counted; the one-word files of the
-tickers KEY and KEYS are not. The guard does not authorize a ``build``: that
-still waits for the Operator's word (``docs/DATA_POLICY.md`` §5).
+``build`` keeps every row the manifest has. When a row's file is behind a link or is
+not in the root, it names the row and writes nothing; ``--drop-absent`` drops the rows
+whose file is not in the root, on purpose.
+
+What the guard cannot see: it knows the usual private names, not every one. A private
+file it does not know ("bankholdings.csv", "stuff.csv") inside a listed folder becomes a
+row; so does a hard link to a private file under an ordinary name. That is why the list comes first, and why a person reads the new rows before a
+manifest is committed. A data file whose name only looks private is left out and
+counted; the files of the tickers KEY, KEYS, IBKR and FLEX are not. The guard does not
+authorize a ``build``: that still waits for the Operator's word
+(``docs/DATA_POLICY.md`` §5).
 """
 
 from __future__ import annotations
@@ -114,12 +121,23 @@ WALK_DIRS: tuple[str, ...] = ("data", "data_raw", "data_processed", "data_archiv
 # The folders and files ``build`` and ``check --extra`` look into: those of today's rows.
 # "By a named list of paths, not the whole root" (D40 point 19): a new store is added here,
 # by name, when it is built. ``data_archive/drive-legacy/`` stays out by that same point.
+# A new file in a listed folder becomes a new row. Of the feature shards only the AAPL
+# sample is listed: the others are made again from the data.
 LISTED: tuple[str, ...] = (
     "data/bloomberg",
-    "data/features",
-    "data_raw/bloomberg",
+    "data/features/_lineage/lineage.parquet",
+    "data/features/_registry/registry.json",
+    "data/features/dynamics/ticker=AAPL",
+    "data/features/events/ticker=AAPL",
+    "data/features/labels/ticker=AAPL",
+    "data/features/options_features/ticker=AAPL",
+    "data/features/regime/ticker=AAPL",
+    "data/features/technical/ticker=AAPL",
+    "data/features/vol_edge/ticker=AAPL",
+    "data/features/volatility/ticker=AAPL",
+    "data_raw/bloomberg/ticks",
     "data_raw/ohlcv",
-    "data_raw/yfinance",
+    "data_raw/yfinance/options",
     "data_raw/sp500_constituents_current.csv",
     "data_processed/trade_universe",
     "data_archive/backup-drive-tier-c-2026-07-22",
@@ -207,12 +225,16 @@ CREDENTIAL_PAIRS: tuple[tuple[str, str], ...] = (
 # of two words that begins with one ("env.backup").
 KEY_WORDS: tuple[str, ...] = ("key", "keys", "keyfile")
 CREDENTIAL_STEMS: tuple[str, ...] = (*KEY_WORDS, "env")
-# KeyCorp and Keysight: the per-ticker stores name a file or a folder after the ticker alone.
-TICKER_NAMES = re.compile(r"ticker=KEYS?|KEYS?\.(?:csv|csv\.gz|parquet)")
+# KeyCorp, Keysight, Interactive Brokers and Flex are tickers too: the per-ticker stores name
+# a folder "ticker=KEY" and a file "KEY.csv" or "2025-11-22_KEY.csv". A file "IBKR.csv" is a
+# price file only in the stores named here; anywhere else it is an account word.
+TICKER_NAMES = re.compile(r"ticker=(?:KEYS?|IBKR|FLEX)|KEYS?\.(?:csv|csv\.gz|parquet)")
+TICKER_STORES: tuple[str, ...] = ("data_raw/ohlcv", "data_raw/yfinance/options")
+TICKER_FILES = re.compile(r"(?:\d{4}-\d\d-\d\d_)?(?:KEYS?|IBKR|FLEX)\.(?:csv|csv\.gz|parquet)")
 # A copy, a backup or a packed file is judged by the name of its original, as Windows
 # Explorer and backup tools write them.
 DECORATION = re.compile(
-    r"(?:\.(?:bak|old|orig|backup|save|tmp|gz|zip|7z|tar|tgz|bz2|xz|zst|rar)|~)+$"
+    r"(?:\.(?:bak|old|orig|backup|save|tmp|txt|gz|zip|7z|tar|tgz|bz2|xz|zst|rar)|~)+$"
     r"|\s*\(\d+\)"
     r"|\s+-\s+copy\b"
     r"|^copy\s+of\s+"
@@ -225,12 +247,16 @@ ACCOUNT_PREFIXES: tuple[str, ...] = ("ibkr", "flex")
 ACCOUNT_WORDS: tuple[str, ...] = (
     "account",
     "accounts",
+    "acct",
+    "accts",
     "broker",
     "brokers",
     "tws",
     "ib",
+    "ibgateway",
     "position",
     "positions",
+    "mypositions",
     "holdings",
     "portfolio",
     "portfolios",
@@ -244,13 +270,18 @@ ACCOUNT_WORDS: tuple[str, ...] = (
 )
 # Inside a run: "pnl", which no English word holds ("DailyPnL", "realizedpnl").
 ACCOUNT_RUN_PART = "pnl"
-ACCOUNT_PAIRS: tuple[tuple[str, str], ...] = (("p", "l"),)
+ACCOUNT_PAIRS: tuple[tuple[str, str], ...] = (
+    ("p", "l"),
+    ("realized", "pl"),
+    ("unrealized", "pl"),
+)
 # Anywhere in a name, with the separators taken out ("Activity Statement", "pm-private").
 ACCOUNT_PHRASES: tuple[str, ...] = (
     "pmprivate",
     "ibkr",
     "interactivebrokers",
     "brokerage",
+    "accountbalance",
     "accountstatement",
     "accountsummary",
     "activitystatement",
@@ -372,6 +403,12 @@ def _is_tax_form(words: list[str]) -> bool:
     )
 
 
+def _has_account_id(name: str) -> bool:
+    return any(ACCOUNT_ID.fullmatch(w) for w in _words(name)) or any(
+        not DATE_DIGITS.fullmatch(d) for d in ACCOUNT_ID_LOOSE.findall(name)
+    )
+
+
 def _is_account(name: str, base: str) -> bool:
     words = _words(name)
     runs = [r for w in words for r in re.findall(r"[a-z]+", w)]
@@ -382,8 +419,7 @@ def _is_account(name: str, base: str) -> bool:
         or any(ACCOUNT_RUN_PART in r for r in runs)
         or any(pair in ACCOUNT_PAIRS for pair in _pairs(words))
         or _is_tax_form(words)
-        or any(ACCOUNT_ID.fullmatch(w) for w in words)
-        or any(not DATE_DIGITS.fullmatch(d) for d in ACCOUNT_ID_LOOSE.findall(name))
+        or _has_account_id(name)
     )
 
 
@@ -408,8 +444,11 @@ def private_reason(rel: str) -> str | None:
     Every part is checked, the folders and the file alike, and "/" and "\\"
     separate parts alike: one private part makes the whole path private.
     """
-    for part in re.split(r"[\\/]+", rel):
-        reason = _part_reason(part) if part else None
+    parts = [part for part in re.split(r"[\\/]+", rel) if part]
+    if "/".join(parts[:-1]) in TICKER_STORES and TICKER_FILES.fullmatch(parts[-1]):
+        return None
+    for part in parts:
+        reason = _part_reason(part)
         if reason:
             return reason
     return None
@@ -430,12 +469,28 @@ def _is_link(path: str) -> bool:
         return False
 
 
+def _through_link(root: Path, rel: str) -> bool:
+    """A path under the root is a link, or a folder on the way to it is one."""
+    at = root
+    for part in rel.split("/"):
+        at = at / part
+        if _is_link(str(at)):
+            return True
+    return False
+
+
 def _private_paths(manifest: dict) -> int:
-    """How many private paths a manifest names: the rows' ``path`` and ``git_path``, and the
-    frontier's. Not the keys under ``drive``: they name Drive folders, the fence's among them."""
-    named = [f.get(key) for f in manifest.get("files", []) for key in ("path", "git_path")]
-    named += [f.get("path") for f in (manifest.get("frontier") or {}).values()]
-    return sum(1 for rel in named if rel and private_reason(str(rel)))
+    """How many private names a manifest holds: in the rows' ``path``, ``git_path`` and
+    ``git_source``, in the frontier and in the names of the git sources. The keys under
+    ``drive`` name Drive folders, the fence's among them: there only an account id counts."""
+    keys = ("path", "git_path", "git_source")
+    named = [f.get(key) for f in manifest.get("files", []) for key in keys]
+    frontier = manifest.get("frontier") or {}
+    named += [*frontier, *(f.get("path") for f in frontier.values())]
+    named += [*(manifest.get("git_sources") or {})]
+    return sum(1 for rel in named if rel and private_reason(str(rel))) + sum(
+        1 for name in (manifest.get("drive") or {}) if _has_account_id(_fold(name))
+    )
 
 
 def load_manifest(path: Path) -> dict:
@@ -447,15 +502,28 @@ def load_manifest(path: Path) -> dict:
     if private:
         raise SystemExit(
             f"manifest {path} carries {private} private path(s) (account or credential; "
-            "names not shown): remove those rows before using it (the guard, D40 point 19)"
+            "names not shown): remove them before using it (the guard, D40 point 19)"
         )
     return m
+
+
+def _is_account_folder(part: str) -> bool:
+    """A folder on the way to a root that is named after an account store. Narrower than the
+    names inside a root: "fills" or "ledger" may be anybody's folder."""
+    name = _fold(part)
+    words = _words(_fold(_split_at_capitals(part)))
+    return (
+        any(phrase in "".join(_words(name)) for phrase in ACCOUNT_PHRASES)
+        or words[:1] == ["flex"]
+        or words in (["account"], ["accounts"])
+        or _has_account_id(name)
+    )
 
 
 def resolve_root(arg: str | None) -> Path:
     raw = arg or os.environ.get("SWE_DATA_ROOT", "").strip()
     root = (Path(raw).expanduser() if raw else REPO).resolve()  # a link or junction to its target
-    if any(phrase in "".join(_words(_fold(p))) for p in root.parts for phrase in ACCOUNT_PHRASES):
+    if any(_is_account_folder(part) for part in root.parts):
         raise SystemExit(
             "the root is, or lies in, a private folder (name not shown): refused "
             "(the guard, D40 point 19)"
@@ -527,7 +595,7 @@ def cmd_build(args: argparse.Namespace) -> int:
     if _private_paths(previous):
         print(
             f"build refused: {out} already carries {_private_paths(previous)} private path(s) "
-            "(names not shown); remove those rows first",
+            "(names not shown); remove them first",
             file=sys.stderr,
         )
         return 2
@@ -548,10 +616,22 @@ def cmd_build(args: argparse.Namespace) -> int:
                 row["git_path"] = before["git_path"]
         files.append(row)
     files.sort(key=lambda r: r["path"])
+    lost = sorted(set(prev_files) - {f["path"] for f in files})
+    absent = {r for r in lost if not (root / r).exists() and not _through_link(root, r)}
+    if lost and not (args.drop_absent and absent == set(lost)):
+        print(
+            f"build refused: {len(lost)} row(s) of {out} would be lost, so it is left as it was. "
+            "Bring the files back, or, for files that are gone on purpose, pass --drop-absent:",
+            file=sys.stderr,
+        )
+        for rel in lost[:20]:
+            why = "not in the root" if rel in absent else "there, but behind a link or left out"
+            print(f"  LOST       {rel} ({why})", file=sys.stderr)
+        return 2
     frontier = dict(previous.get("frontier", {}))  # kept when a dated file is absent
     for name, rel in FRONTIER_FILES:
         p = root / rel
-        if private_reason(rel) or _is_link(str(p)):
+        if private_reason(rel) or _through_link(root, rel):
             continue  # the guard: never opened
         last = last_date_of(p) if p.is_file() else None
         if last:
@@ -586,6 +666,8 @@ def cmd_build(args: argparse.Namespace) -> int:
         json.dump(manifest, fh, indent=1)
         fh.write("\n")
     print(_guard_line(left_out))
+    if lost:
+        print(f"dropped {len(lost)} row(s) whose file is not in the root (--drop-absent)")
     print(f"wrote {out}: {len(files)} files, {sum(f['size'] for f in files) / 1e6:.1f} MB")
     for name, f in frontier.items():
         print(f"frontier {name}: {f['last_date']} ({f['path']})")
@@ -800,6 +882,11 @@ def main(argv: list[str] | None = None) -> int:
         if name == "build":
             sp.add_argument(
                 "--out", help="where to write the manifest (default: data/DATA_MANIFEST.json)"
+            )
+            sp.add_argument(
+                "--drop-absent",
+                action="store_true",
+                help="drop the rows whose file is not in the root (default: refuse)",
             )
         if name in ("check", "materialize"):
             sp.add_argument(

@@ -167,7 +167,7 @@ The table says what each command does, not that it is due.
 | Treasury yields | `python scripts/pull_treasury_yields_yf.py` | weekly | refreshes `treasury_yields.csv` |
 | Feature shards | `python scripts/backfill_features.py` | when feature def changes | regenerates `data/features/`; AAPL stays as sample |
 | Bloomberg Terminal exports | Excel macros in `scripts/bloomberg_*.bas` | none: the Terminal is gone (D29) | cannot be run again; the panels are frozen at 2026-07-02 |
-| Theta capability probe | `python scripts/probe_theta_capabilities.py` | when tier coverage changes | regenerates `data_processed/theta_capabilities.json` (the tier map). Run if the file is absent or after a Theta v3 plan change. |
+| Theta capability probe | `python scripts/probe_theta_capabilities.py` | none: the subscription has lapsed (D34) | wrote `data_processed/theta_capabilities.json` (the tier map); needs a running Theta Terminal |
 
 The yfinance refreshes mutate the CSVs under the data root in place.
 **Policy (D31, 2026-09-18 — supersedes the ROADMAP C1 "keep tracking"
@@ -189,7 +189,10 @@ are on `main`: the Operator's yes to D40 is their word for that `build`,
 over the named paths only, and its pull request merges only while the
 Operator is present (D40 point 19). D40's work adds its new stores to
 `LISTED`, by name. Until then, `check` against the manifest as it stands
-names the files a refresh changed.
+names the files a refresh changed. `build` keeps today's rows: when the file
+of one is behind a link or not in the root, it names the row and writes
+nothing, unless `--drop-absent` drops the absent ones on purpose. A person
+reads the new rows before the manifest is committed.
 
 > **The `*_yf.csv` files are currently UNCONSUMED parallel files.** The
 > connector (`engine/data_connector.py`) reads `sp500_fundamentals.csv`

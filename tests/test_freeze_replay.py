@@ -261,10 +261,6 @@ def _snap(mult=1.1, xi=0.21, labels=("crisis", "bear", "normal", "bull_quiet")) 
     }
 
 
-def test_diff_snapshots_identical():
-    assert fz.diff_snapshots(_snap(), _snap())["identical"] is True
-
-
 def test_diff_snapshots_nan_equals_nan():
     assert fz.diff_snapshots(_snap(), _snap())["identical"] is True  # log_likelihood NaN both sides
 

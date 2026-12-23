@@ -56,8 +56,6 @@ from .option_pricer import (
 from .performance_metrics import (
     PerformanceReport,
     calculate_performance_report,
-    generate_monthly_returns,
-    generate_trade_analysis,
 )
 from .portfolio_tracker import (
     AssetClass,
@@ -172,8 +170,6 @@ __all__ = [
     "TradeOutcome",
     # Performance
     "calculate_performance_report",
-    "generate_trade_analysis",
-    "generate_monthly_returns",
     "PerformanceReport",
     # Risk
     "RiskManager",

@@ -2,7 +2,6 @@
 
 import numpy as np
 import pandas as pd
-from scipy.stats import norm
 
 # Import canonical pricing functions to avoid duplication
 from engine.option_pricer import black_scholes_delta as _bs_delta
@@ -121,47 +120,6 @@ class OptionsFeatures:
         )
 
     @staticmethod
-    def probability_of_profit(
-        spot: float,
-        strike: float,
-        premium: float,
-        time_to_expiry: float,
-        volatility: float,
-        is_short_put: bool = True,
-    ) -> float:
-        """
-        Probability of profit for option position.
-
-        Args:
-            spot: Current stock price
-            strike: Option strike price
-            premium: Premium received (for short) or paid (for long)
-            time_to_expiry: Time to expiration in years
-            volatility: Implied volatility
-            is_short_put: True for short put, False for long call
-
-        Returns:
-            Probability of profit (0-1)
-        """
-        if time_to_expiry <= 0:
-            return 1.0 if is_short_put and spot >= strike else 0.0
-
-        if is_short_put:
-            # Short put profits if price stays above breakeven
-            breakeven = strike - premium
-            d2 = (np.log(spot / breakeven) + (-0.5 * volatility**2) * time_to_expiry) / (
-                volatility * np.sqrt(time_to_expiry)
-            )
-            return norm.cdf(d2)
-        else:
-            # Long call profits if price goes above breakeven
-            breakeven = strike + premium
-            d2 = (np.log(spot / breakeven) + (-0.5 * volatility**2) * time_to_expiry) / (
-                volatility * np.sqrt(time_to_expiry)
-            )
-            return norm.cdf(d2)
-
-    @staticmethod
     def expected_move(
         spot: float,
         iv: float,
@@ -179,51 +137,6 @@ class OptionsFeatures:
             Expected move in dollars
         """
         return spot * iv * np.sqrt(days_to_expiry / 365)
-
-    @staticmethod
-    def expected_move_pct(iv: float, days_to_expiry: int) -> float:
-        """Expected move as percentage."""
-        return iv * np.sqrt(days_to_expiry / 365)
-
-    @staticmethod
-    def premium_yield(
-        premium: float,
-        strike: float,
-        days_to_expiry: int,
-    ) -> float:
-        """
-        Annualized premium yield for CSP.
-
-        Args:
-            premium: Premium received
-            strike: Strike price (capital at risk)
-            days_to_expiry: Days to expiration
-
-        Returns:
-            Annualized yield (NaN if strike or days_to_expiry is zero)
-        """
-        if strike <= 0 or days_to_expiry <= 0:
-            return np.nan
-        return (premium / strike) * (365 / days_to_expiry)
-
-    @staticmethod
-    def risk_reward_ratio(
-        premium: float,
-        strike: float,
-        expected_loss: float,
-    ) -> float:
-        """
-        Risk/reward ratio for option position.
-
-        Args:
-            premium: Premium received
-            strike: Strike price
-            expected_loss: Expected loss if wrong
-
-        Returns:
-            Risk/reward ratio
-        """
-        return premium / max(expected_loss, 0.01)
 
     def compute_flow_features(self, df: pd.DataFrame) -> pd.DataFrame:
         """
@@ -259,37 +172,5 @@ class OptionsFeatures:
 
         # Volume to OI ratio (indicates new positions vs closing)
         result["volume_oi_ratio"] = result["total_volume"] / result["total_oi"].replace(0, np.nan)
-
-        return result
-
-    def compute_pricing_features(
-        self,
-        spot: pd.Series,
-        iv: pd.Series,
-        days_to_expiry: int = 30,
-    ) -> pd.DataFrame:
-        """
-        Compute pricing features for wheel strategy analysis.
-
-        Args:
-            spot: Stock prices
-            iv: Implied volatility
-            days_to_expiry: Target DTE
-
-        Returns:
-            DataFrame with pricing features
-        """
-        result = pd.DataFrame(index=spot.index)
-
-        # Expected move
-        result["expected_move"] = spot * iv * np.sqrt(days_to_expiry / 365)
-        result["expected_move_pct"] = iv * np.sqrt(days_to_expiry / 365)
-
-        # 1 standard deviation range
-        result["upper_1sd"] = spot * (1 + result["expected_move_pct"])
-        result["lower_1sd"] = spot * (1 - result["expected_move_pct"])
-
-        # Approximate ATM premium (rough estimate)
-        result["atm_premium_approx"] = spot * iv * np.sqrt(days_to_expiry / 365) * 0.4
 
         return result

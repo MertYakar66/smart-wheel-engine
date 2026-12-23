@@ -18,34 +18,7 @@ Modules:
 - events: Earnings and macro event features
 - regime: Market regime detection
 - labels: Training labels for ML
+
+This package file re-exports nothing: import from the module itself, for
+example ``from engine.features.volatility import VolatilityFeatures``.
 """
-
-from engine.features.assignment import AssignmentFeatures
-from engine.features.dynamics import OptionsDynamics
-from engine.features.events import EventVolatility
-from engine.features.labels import LabelGenerator, OptionOutcome
-from engine.features.options import OptionsFeatures
-from engine.features.regime import MarketRegime, RegimeDetector, VolRegime
-from engine.features.technical import TechnicalFeatures
-from engine.features.vol_edge import VolatilityEdge
-from engine.features.volatility import VolatilityFeatures
-
-__all__ = [
-    # State features (Layer 1 derivatives)
-    "VolatilityFeatures",
-    "TechnicalFeatures",
-    "OptionsFeatures",
-    # Change features (THE EDGE)
-    "OptionsDynamics",
-    "VolatilityEdge",
-    # Strategy-specific
-    "AssignmentFeatures",
-    "EventVolatility",
-    "RegimeDetector",
-    # Labels
-    "LabelGenerator",
-    # Enums
-    "MarketRegime",
-    "VolRegime",
-    "OptionOutcome",
-]

@@ -17,9 +17,6 @@ Usage:
 
     # Read features (point-in-time)
     features = store.read_features("volatility", ticker="AAPL", as_of="2024-01-15")
-
-    # Get lineage
-    lineage = store.get_lineage("volatility", ticker="AAPL")
 """
 
 import hashlib
@@ -604,24 +601,6 @@ class FeatureStore:
             category = category.value
         return self._load_metadata(category, ticker)
 
-    def get_stats(
-        self,
-        category: str | FeatureCategory,
-        ticker: str,
-    ) -> list[FeatureStats] | None:
-        """Get statistics for a feature set."""
-        if isinstance(category, FeatureCategory):
-            category = category.value
-
-        stats_path = self._get_feature_path(category, ticker) / "stats.json"
-        if not stats_path.exists():
-            return None
-
-        with open(stats_path) as f:
-            data = json.load(f)
-
-        return [FeatureStats(**s) for s in data]
-
     def list_features(
         self,
         category: str | FeatureCategory | None = None,
@@ -670,21 +649,6 @@ class FeatureStore:
         features = self.list_features(category)
         return sorted({ticker for cat, ticker in features if cat == category})
 
-    def get_lineage(
-        self,
-        category: str | FeatureCategory,
-        ticker: str,
-    ) -> list[LineageRecord]:
-        """Get lineage records for a feature set."""
-        if isinstance(category, FeatureCategory):
-            category = category.value
-
-        return [
-            r
-            for r in self._lineage_records
-            if r.feature_category == category and r.feature_ticker == ticker
-        ]
-
     def save_lineage(self) -> None:
         """Persist lineage records to disk atomically."""
         if not self._lineage_records:
@@ -695,16 +659,6 @@ class FeatureStore:
         with self._file_lock("lineage"):
             self._atomic_write_parquet(df, lineage_path, compression=None)
         logger.info(f"Saved {len(self._lineage_records)} lineage records")
-
-    def load_lineage(self) -> list[LineageRecord]:
-        """Load lineage records from disk."""
-        lineage_path = self.base_path / "_lineage" / "lineage.parquet"
-        if not lineage_path.exists():
-            return []
-
-        df = pd.read_parquet(lineage_path)
-        self._lineage_records = [LineageRecord(**row) for _, row in df.iterrows()]
-        return self._lineage_records
 
     def delete_features(
         self,
@@ -734,12 +688,6 @@ class FeatureStore:
 
         logger.info(f"Deleted {category}/{ticker}")
         return True
-
-    def clear_cache(self) -> None:
-        """Clear in-memory cache."""
-        self._cache.clear()
-        self._metadata_cache.clear()
-        logger.info("Cache cleared")
 
     def get_storage_stats(self) -> dict:
         """Get storage statistics."""

@@ -1434,7 +1434,6 @@ class RiskManager:
         portfolio_value: float,
         positions: list[dict],
         spot_prices: dict[str, float],
-        proposed_trade: dict | None = None,
     ) -> tuple[bool, list[str]]:
         """
         Check if portfolio is within risk limits.

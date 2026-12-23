@@ -235,67 +235,6 @@ class AssignmentFeatures:
         return min(days, 365)
 
     @staticmethod
-    def roll_vs_assignment_score(
-        spot: float,
-        strike: float,
-        current_premium: float,
-        roll_premium: float,
-        days_to_expiry: int,
-        roll_dte: int,
-        cost_of_carry: float = 0.0,
-    ) -> dict:
-        """
-        Score whether to roll or take assignment.
-
-        Returns dict with:
-        - action: "ROLL" or "TAKE_ASSIGNMENT"
-        - score: Confidence score (-1 to 1, positive = roll)
-        - breakeven_improvement: Premium improvement from roll
-        """
-        # AUDIT FIX: removed orphaned `max(0, strike - spot)` intrinsic-value
-        # expression — it was computed but never assigned and not referenced
-        # anywhere below. Intrinsic value is not actually needed for the roll
-        # scoring logic (which uses assignment_basis + spot compare).
-
-        # Roll economics
-        roll_credit = roll_premium - current_premium
-        roll_yield = roll_credit / strike * (365 / roll_dte)
-
-        # Assignment economics
-        assignment_basis = strike - current_premium
-        current_price_vs_basis = (spot - assignment_basis) / assignment_basis
-
-        # Decision factors
-        factors = {
-            "roll_yield_annualized": roll_yield,
-            "assignment_profit_pct": current_price_vs_basis,
-            "days_extended": roll_dte - days_to_expiry,
-            "premium_improvement": roll_credit,
-        }
-
-        # Simple scoring
-        score = 0
-        if roll_yield > 0.10:  # > 10% annualized roll yield
-            score += 0.5
-        if current_price_vs_basis < 0:  # Would take loss on assignment
-            score += 0.3
-        if roll_credit > 0:  # Positive roll credit
-            score += 0.2
-
-        if current_price_vs_basis > 0.05:  # > 5% profit on assignment
-            score -= 0.5
-        if roll_yield < 0.05:  # < 5% roll yield
-            score -= 0.3
-
-        action = "ROLL" if score > 0 else "TAKE_ASSIGNMENT"
-
-        return {
-            "action": action,
-            "score": score,
-            **factors,
-        }
-
-    @staticmethod
     def support_level_distance(
         spot: pd.Series,
         strike: float,

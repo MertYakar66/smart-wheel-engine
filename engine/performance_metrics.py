@@ -84,10 +84,6 @@ class PerformanceReport:
             "ulcer_index": self.ulcer_index,
         }
 
-    def to_dataframe(self) -> pd.DataFrame:
-        """Convert to single-row DataFrame."""
-        return pd.DataFrame([self.to_dict()])
-
 
 def calculate_returns(equity_curve: pd.DataFrame, initial_capital: float) -> pd.Series:
     """
@@ -372,74 +368,3 @@ def calculate_performance_report(
         calmar_ratio=calmar,
         ulcer_index=ulcer,
     )
-
-
-def generate_trade_analysis(closed_trades: list[dict]) -> pd.DataFrame:
-    """
-    Generate detailed trade-by-trade analysis.
-
-    Args:
-        closed_trades: List of closed trade dicts
-
-    Returns:
-        DataFrame with trade analysis
-    """
-    if not closed_trades:
-        return pd.DataFrame()
-
-    df = pd.DataFrame(closed_trades)
-
-    # Add analysis columns
-    if "net_pnl" in df.columns:
-        df["cumulative_pnl"] = df["net_pnl"].cumsum()
-        df["is_winner"] = df["net_pnl"] > 0
-
-    if "realized_pnl" in df.columns and "transaction_costs" in df.columns:
-        df["cost_ratio"] = df["transaction_costs"] / df["realized_pnl"].abs()
-
-    return df
-
-
-def generate_monthly_returns(equity_curve: list[dict]) -> pd.DataFrame:
-    """
-    Generate monthly returns table.
-
-    Args:
-        equity_curve: List of equity curve dicts
-
-    Returns:
-        DataFrame with monthly returns by year
-    """
-    if not equity_curve:
-        return pd.DataFrame()
-
-    df = pd.DataFrame(equity_curve)
-    df["date"] = pd.to_datetime(df["date"])
-    df = df.set_index("date")
-
-    # Resample to month-end
-    monthly = df["portfolio_value"].resample("M").last()
-    monthly_returns = monthly.pct_change()
-
-    # Pivot to year x month format
-    monthly_returns = monthly_returns.to_frame("return")
-    monthly_returns["year"] = monthly_returns.index.year
-    monthly_returns["month"] = monthly_returns.index.month
-
-    pivot = monthly_returns.pivot(index="year", columns="month", values="return")
-    pivot.columns = [
-        "Jan",
-        "Feb",
-        "Mar",
-        "Apr",
-        "May",
-        "Jun",
-        "Jul",
-        "Aug",
-        "Sep",
-        "Oct",
-        "Nov",
-        "Dec",
-    ][: len(pivot.columns)]
-
-    return pivot

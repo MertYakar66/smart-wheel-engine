@@ -17,9 +17,6 @@ Usage:
     # Validate a DataFrame
     result = dq.validate(df, schema="ohlcv", ticker="AAPL")
 
-    # Check data freshness
-    dq.check_freshness("ohlcv", max_age_hours=24)
-
     # Run all health checks
     health = dq.health_check()
 
@@ -858,64 +855,6 @@ class DataQualityFramework:
 
         return issues
 
-    def check_freshness(
-        self,
-        df: pd.DataFrame,
-        max_age_hours: int = 24,
-    ) -> list[QualityIssue]:
-        """Check data freshness."""
-        issues = []
-
-        # Check for date column
-        date_col = None
-        for col in ["date", "Date", "DATE", "timestamp", "Timestamp"]:
-            if col in df.columns:
-                date_col = col
-                break
-
-        if date_col is None:
-            return issues
-
-        max_date = pd.to_datetime(df[date_col]).max()
-        age = datetime.now() - max_date.to_pydatetime()
-        age_hours = age.total_seconds() / 3600
-
-        if age_hours > max_age_hours:
-            severity = Severity.WARNING if age_hours < max_age_hours * 3 else Severity.ERROR
-            issues.append(
-                QualityIssue(
-                    check_type=CheckType.FRESHNESS,
-                    severity=severity,
-                    column=date_col,
-                    message=f"Data is {age_hours:.1f} hours old (threshold: {max_age_hours}h)",
-                    details={
-                        "max_date": str(max_date),
-                        "age_hours": age_hours,
-                        "threshold_hours": max_age_hours,
-                    },
-                )
-            )
-
-        return issues
-
-    def validate_contract(
-        self,
-        df: pd.DataFrame,
-        contract_name: str,
-        ticker: str | None = None,
-    ) -> ValidationResult:
-        """Validate DataFrame against a named contract."""
-        contract = self.contracts.get(contract_name)
-        if contract is None:
-            raise ValueError(f"Unknown contract: {contract_name}")
-
-        return self.validate(df, contract.schema_name, ticker, contract)
-
-    def add_contract(self, contract: DataContract) -> None:
-        """Add or update a data contract."""
-        self.contracts[contract.name] = contract
-        logger.info(f"Added contract: {contract.name}")
-
     def get_validation_history(
         self,
         schema: str | None = None,
@@ -1024,13 +963,3 @@ class DataQualityFramework:
 
 
 # Convenience functions
-def validate_ohlcv(df: pd.DataFrame, ticker: str) -> ValidationResult:
-    """Validate OHLCV data."""
-    dq = DataQualityFramework()
-    return dq.validate(df, "ohlcv", ticker)
-
-
-def validate_options(df: pd.DataFrame, ticker: str) -> ValidationResult:
-    """Validate options data."""
-    dq = DataQualityFramework()
-    return dq.validate(df, "options_flow", ticker)

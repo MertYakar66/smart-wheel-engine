@@ -14,6 +14,15 @@ Format: `Added` / `Changed` / `Fixed` / `Deprecated` / `Docs` /
 
 ---
 
+## 2026-12-23 — clean-up package 3: code nothing calls (desktop)
+
+**Removed** — 72 functions and classes with no caller in `data/`, `engine/` (outside the three core files) and
+`utils/`; three parameters no function read (`opportunity_zone`, `strike_pct`, `proposed_trade`); two tests that
+checked nothing else.
+
+**Changed** — `data`, `utils`, `engine.features` and `engine.external_data` re-export nothing: import from the
+module itself. No calculation, data read or model changes.
+
 ## 2026-12-23 — clean-up package 2: honest tests (desktop)
 
 **Added** — six files `tests/test_upcoming_*.py`: the read path fed with made-up files in the shapes a new data

@@ -261,12 +261,6 @@ def test_specs_registry_consistent():
             assert spec.category_col is not None
 
 
-def test_named_loader_exists_for_every_spec():
-    loader = BroadPullLoader()
-    for name in SPECS:
-        assert hasattr(loader, f"load_{name}"), f"missing load_{name}()"
-
-
 def test_unknown_dataset_raises():
     with pytest.raises(KeyError):
         BroadPullLoader().load("does_not_exist")

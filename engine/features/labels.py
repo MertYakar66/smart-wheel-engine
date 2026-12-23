@@ -405,7 +405,6 @@ class LabelGenerator:
         df: pd.DataFrame,
         price_col: str = "close",
         iv_col: str = "atm_iv",
-        strike_pct: float = 0.95,
         dte: int = 30,
     ) -> pd.DataFrame:
         """
@@ -415,7 +414,6 @@ class LabelGenerator:
             df: DataFrame with price and IV data
             price_col: Price column name
             iv_col: IV column name
-            strike_pct: Strike as percentage of spot (0.95 = 5% OTM)
             dte: Days to expiration
 
         Returns:

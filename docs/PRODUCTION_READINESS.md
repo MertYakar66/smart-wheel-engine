@@ -1,5 +1,17 @@
 # Production readiness — real-money deployment gate
 
+> **Not cleared for real trades: #625 is open.**
+
+> **Read this first (note added 2026-12-23).** This gate predates the validation phase
+> (2026-07-12 to 2026-07-14), whose findings contradict the crisis-refusal claim below: the
+> headline table's decision-aid row ("98%+ refusal in adverse periods") and the one-sentence
+> verdict ("a strong crisis-refusal mechanism"). `docs/VALIDATION_PHASE_FINDINGS_2026-07-13.md`
+> §1: in 2007-2009 the engine did not refuse in the grind (H1 FAIL) and traded at 3.15 times
+> the August rate into the Lehman cliff (H2); its gates admit books that fail when a crisis
+> starts from calm (F-V5-1); and the protection that bears the load is not a detector but the
+> cash-secured put's inability to be forced out (V5-b, F-V6-1). This note changes no criterion
+> of the gate. The page's refresh is planned (`ROADMAP.md`, the restart tracks, Track E).
+
 **Last updated:** 2026-07-02 (deployment-truth pass: headline ρ cell
 rewritten with the overlap-inflation caveat + I1/I6/W7 honest evidence
 base + the no-true-OOS disclosure; §3 Blocker-2 recast to its shipped

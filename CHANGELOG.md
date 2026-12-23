@@ -14,6 +14,17 @@ Format: `Added` / `Changed` / `Fixed` / `Deprecated` / `Docs` /
 
 ---
 
+## 2026-12-23 — clean-up package 1: safety (desktop)
+
+**Added** — `scripts/data_manifest.py`: a guard keeps account folders, credential-named files and links out of
+the data manifest, and every command refuses a manifest that carries one (D40 point 19), with
+`tests/test_data_manifest_guard.py`. It does not authorize a `build`.
+
+**Fixed** — `docs/PRODUCTION_READINESS.md` opens with "Not cleared for real trades: #625 is open" and names what
+the validation phase contradicts. `docs/LAPTOP_SETUP.md`, `docs/DATA_POLICY.md`,
+`docs/BLOOMBERG_TERMINAL_NEXT_SESSION.md` and the hint in `scripts/session_open.py` no longer send a reader to
+data that is not in git, to a lapsed subscription, or to a routine manifest `build`.
+
 ## 2026-12-04 — the close after #621 (desktop)
 
 **Docs** — `PROJECT_STATE.md`: `main` at `9a2bfd7`; #620's upgrade recorded under Done, with its checks, what

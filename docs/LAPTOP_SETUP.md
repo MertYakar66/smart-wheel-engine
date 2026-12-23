@@ -1,11 +1,13 @@
 # Laptop setup — rehydrate the engine from scratch
 
-Use this when you move to a new machine. Everything you need is either in
-this repo or regeneratable on the laptop with your Theta subscription.
+Use this when you move to a new machine. The code is in this repo; the data
+is not (`DECISIONS.md` D31). A new machine fills its data root from the
+Operator's copy (`docs/DATA_POLICY.md` §6). The Theta subscription has lapsed
+(D34), so Theta data cannot be pulled again.
 
-> **Pulling Bloomberg from a fresh/shared lab box instead?** That's a
-> different bring-up (transient machine, no memory, Bloomberg Desktop API,
-> output into the data root, never git). See `docs/FRESH_LAB_BOX_SETUP.md`.
+> **Pulling Bloomberg from a lab box?** Not possible today: the Bloomberg
+> Terminal is no longer available, and `docs/FRESH_LAB_BOX_SETUP.md` is retired
+> as written (2026-10-09). It is rewritten first if a lab box is used again.
 
 ---
 
@@ -37,12 +39,18 @@ Fill in only the keys you actually use. The Bloomberg-CSV pipeline needs
 none; the news-provider keys (`POLYGON_API_KEY` / `FINNHUB_API_KEY` /
 `BENZINGA_API_KEY`) went with the news stacks on 2026-09-16 (D29).
 
-No other key is required. Broker creds (IBKR / TDA / Alpaca) are only
-needed for live execution, not research / backfill.
+No other key is required, and no broker credential: the engine places no
+orders (`OPERATING_MODEL.md` §7, brokerage safety). The read-only IBKR Flex
+credentials of the dashboard's portfolio page never leave the desktop
+(`CLAUDE.md` §7).
 
 ---
 
 ## 3. Theta Terminal
+
+> **The subscription has lapsed** (D34, 2026-09-26): Theta cannot be pulled
+> again, and these steps apply only if it is renewed. The Theta data already
+> pulled is kept in the data root (`data_processed/theta/`).
 
 1. Install the Terminal tray app on the laptop (same Java `.jar` you used here).
 2. Log in with your subscription.
@@ -51,7 +59,7 @@ needed for live execution, not research / backfill.
    python -c "import socket; s=socket.socket(); s.settimeout(1); s.connect(('127.0.0.1', 25503)); print('UP')"
    ```
 
-Your current tier (recorded in the last probe):
+The tier it had (recorded in the last probe, before it lapsed):
 - **Works:** stock EOD, option chain lists + snapshots, option history
   (EOD / quote / trade / OI / greeks/IV), index EOD covering 9 symbols
   (VIX / VIX9D / VIX3M / VIX6M / VVIX / VXN / SKEW / OVX / GVZ) at
@@ -64,51 +72,48 @@ Your current tier (recorded in the last probe):
 
 ---
 
-## 4. Regenerate local data (everything not in git)
+## 4. Fill the data root (the data is not in git)
+
+The data is not pulled again on a new machine. Theta cannot be pulled (D34),
+and no puller runs against a real source before D40's first update (D40 point
+1). Fill the data root from the Operator's copy instead, by
+`docs/DATA_POLICY.md` §6 (first fill), and point `SWE_DATA_ROOT` at it.
+
+If the feature-store shards were not copied, rebuild them from the filled root
+(local data only, all 500 S&P names, ~15 min):
 
 ```bash
-# Verify your tier hasn't changed
-python scripts/probe_theta_capabilities.py
-
-# Pull everything your subscription + env keys allow
-python scripts/pull_all.py --skip theta_vix_futures theta_corp_actions
-
-# Rebuild the feature store for all 500 S&P names (~15 min)
 python scripts/backfill_features.py --workers 6 --force
 ```
-
-What this rehydrates:
-- `data_processed/theta/**` — IV surface, options flow, indices history
-- `data_processed/vol_indices{,_wide}.parquet` — VIX family
-- `data/features/**/ticker=<X>/` — full feature store (1.2 GB)
-- `data/bloomberg/sp500_{earnings,fundamentals}_yf.csv` — refreshed via
-  yfinance if you want newer numbers
 
 ---
 
 ## 5. Verify
 
 ```bash
-python scripts/feature_smoke_test.py        # 108 checks across 26 sections
-pytest -q                                    # regression suite
+python scripts/feature_smoke_test.py        # the feature smoke test
+python -m pytest tests/ -m "not backtest_regression" -q   # the fast lane
 ```
 
-Expect ~107 PASS / 0 FAIL / ~20 SKIP on the smoke test. SKIPs are mostly
-for tiers you don't have (futures, realtime snapshots).
+Expect 0 FAIL on the smoke test. Its SKIPs are mostly for tiers you don't have
+(futures, realtime snapshots), and its counts change with the data present, so
+read its summary line rather than a fixed number. A bare `pytest` also runs the
+4-to-5-hour backtest-regression lane.
 
 ---
 
 ## What's already in git (no action needed)
 
 - All engine code, scripts, tests
-- All 22 Bloomberg CSVs (~260 MB committed — OHLCV, IV, liquidity, index
-  membership, dividends, earnings, fundamentals, short interest, etc.)
-- `data_processed/trade_universe/2025-11-22_trade_universe.csv`
-- AAPL feature-store sample
+- `data/DATA_MANIFEST.json`, the checksum ledger of the datasets it lists (144
+  files; the local-only stores, such as the Theta corpus, are not in it). The data
+  itself is not in git (D31: untracked on 2026-09-23, the staging CSVs on
+  2026-10-19, #600)
 
-## What is NOT in git (you regenerate on the laptop)
+## What is NOT in git (it comes from the data root, `docs/DATA_POLICY.md` §6)
 
-- `data/features/ticker=<other tickers>/` — 1.2 GB derived shards
+- every dataset: the Bloomberg CSVs, `data_raw/`, and the rest (D31)
+- `data/features/` — 1.2 GB derived shards
 - `data_processed/theta/**` — Theta pulls
 - `data_processed/vol_indices*.parquet` — vol index history
 - `data_processed/theta_capabilities.json` — probe output
@@ -116,14 +121,10 @@ for tiers you don't have (futures, realtime snapshots).
 
 ---
 
-## Daily routine on the laptop
+## No pull routine on the laptop
 
-```bash
-python scripts/pull_all.py --skip theta_vix_futures theta_corp_actions
-python scripts/feature_smoke_test.py --fast
-```
-
-That's it — same workflow as on the desktop, just fewer tiers available.
+There is none. No puller runs against a real source before D40's first update
+(D40 point 1), and the desktop is the home of every dataset (D31).
 
 ---
 

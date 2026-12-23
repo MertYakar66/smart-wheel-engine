@@ -41,7 +41,10 @@ and the `data_archive/` branch archive — `docs/DATA_INVENTORY.md` §C.2). It i
 engine ran on — the audit value the data commits used to carry, without
 the bytes. `python scripts/data_manifest.py check --root <root>` proves
 a root complete; `materialize` fills one from git; `build` regenerates
-the manifest after a refresh (and carries the ledger forward).
+the manifest (and carries the ledger forward), but only on the
+Operator's word (§5). Its guard keeps account folders, credential-named
+files and links out of the manifest, and it refuses to write a manifest
+that would carry one (D40 point 19).
 
 ---
 
@@ -88,9 +91,9 @@ lives under the data root on the operator's desktop; Google Drive is
 the backup, never a source of truth. D33 (2026-09-24) makes it a complete
 second copy, one folder `swe-data/` laid out like the root. The only data-shaped files
 git holds are `data/DATA_MANIFEST.json` (hashes, not bytes) and the small
-synthetic fixtures under `tests/fixtures/`. A refresh therefore ends
-with `python scripts/data_manifest.py build --root <root>` and a commit
-of the manifest, never of the data. (Status: the served monoliths and
+synthetic fixtures under `tests/fixtures/`. A refresh therefore never
+commits data; the manifest is rebuilt and committed only as §5 says,
+on the Operator's word, never as a routine step after a refresh. (Status: the served monoliths and
 the small `data_raw/` / `data/features` samples were untracked on
 2026-09-23 — see `DATA_INVENTORY.md` §A for the live status of each
 step.)
@@ -156,7 +159,7 @@ panels keyed by `(ticker, period, announcement_date)`. The
 | Refresh | Command | Frequency | Notes |
 |---|---|---|---|
 | Theta full pull | `python scripts/pull_all.py` | daily on laptop | requires Terminal up; ~8 hours wall clock; see `THETA_USAGE.md` §20 |
-| yfinance fundamentals + earnings | `python scripts/pull_fundamentals_yf.py`, `pull_earnings_yf.py` | weekly | refreshes the CSVs under the data root; rebuild + commit the manifest afterwards |
+| yfinance fundamentals + earnings | `python scripts/pull_fundamentals_yf.py`, `pull_earnings_yf.py` | weekly | refreshes the CSVs under the data root; the manifest is not rebuilt afterwards until the Operator's word (below) |
 | Treasury yields | `python scripts/pull_treasury_yields_yf.py` | weekly | refreshes `treasury_yields.csv` |
 | Feature shards | `python scripts/backfill_features.py` | when feature def changes | regenerates `data/features/`; AAPL stays as sample |
 | Bloomberg Terminal exports | Excel macros in `scripts/bloomberg_*.bas` | monthly | manual; produces fresh wide-format panels |
@@ -165,11 +168,23 @@ panels keyed by `(ticker, period, announcement_date)`. The
 The yfinance refreshes mutate the CSVs under the data root in place.
 **Policy (D31, 2026-09-18 — supersedes the ROADMAP C1 "keep tracking"
 policy of 2026-05-30):** a refresh is never a data commit. The
-point-in-time "what data did we run on?" audit trail is the manifest:
-after any refresh run `python scripts/data_manifest.py build --root
-<root>` and commit `data/DATA_MANIFEST.json` (hashes and sizes, a few
-hundred KB) — the ledger says exactly which bytes the engine ran on,
-and `check` proves any copy against it.
+point-in-time "what data did we run on?" audit trail is the manifest,
+`data/DATA_MANIFEST.json` (hashes and sizes, a few hundred KB): the
+ledger says exactly which bytes the engine ran on, and `check` proves
+any copy against it. **A refresh no longer ends with `build`** (D29's
+amendment of 2026-11-17; D31 as amended by D40). `build` waits for its
+guard, which keeps account folders, credential-named files and links
+out of the manifest, with its test (`scripts/data_manifest.py`,
+`tests/test_data_manifest_guard.py`), and for the Operator's word; the
+guard alone gives no word. Under the nightly refresh D40 plans, a
+weekly `build` by pull request over a named list of paths takes the
+place of "every refresh ends with `build`", once the guard and its test
+are on `main`: the Operator's yes to D40 is their word for that `build`,
+over the named paths only, and its pull request merges only while the
+Operator is present (D40 point 19). `build` has no named-list mode yet;
+that is D40's work. A `build` over the whole root still waits for the
+Operator's word. Until then, `check` against the manifest as it stands
+names the files a refresh changed.
 
 > **The `*_yf.csv` files are currently UNCONSUMED parallel files.** The
 > connector (`engine/data_connector.py`) reads `sp500_fundamentals.csv`
@@ -221,11 +236,13 @@ and `check` proves any copy against it.
 > - `sp500_credit_risk.csv` / `sp500_fundamentals.csv` —
 >   `pull_snapshots.py` (snapshot-mode BDP fields).
 >
-> The one file still **without** a producer is `sp500_earnings.csv`
-> (the BDS earnings backfill — deferred; queue tracked in
-> `docs/NEXT_DATA_SESSION_RUNBOOK.md`). Pre-salvage per-file
-> investigation (historical):
-> [`bloomberg_refresh_runbook.md`](bloomberg_refresh_runbook.md).
+> The one file still **without** a producer is `sp500_earnings.csv`.
+> Its BDS backfill needed the Bloomberg Terminal, which is gone (D29
+> ruling 6); earnings dates are on D40's first-update list (D40 point 2).
+> `docs/NEXT_DATA_SESSION_RUNBOOK.md`, which queued that backfill, is the
+> runbook of a Bloomberg session that cannot run now (historical).
+> Pre-salvage per-file investigation (historical):
+> [`archive/2026-06/bloomberg_refresh_runbook.md`](../archive/2026-06/bloomberg_refresh_runbook.md).
 
 > **⚠ Preflight frontier guard — bump on every OHLCV refresh.** On **every
 > OHLCV refresh** (any change that moves `sp500_ohlcv.csv`'s most-recent bar),
@@ -314,8 +331,9 @@ reads the desktop root, and `check` — not a folder listing — is what
 "the copy is complete" means.
 
 **Cadence.** `check --size-only` takes seconds and belongs in any
-bring-up; a full `check` after every refresh; `build` + a manifest commit
-after every refresh (§5).
+bring-up; a full `check` after every refresh; a `build` and a manifest
+commit only on the Operator's word, as §5 says (D29's amendment of
+2026-11-17, D40 point 19).
 
 **Environments without a data root** (CI, Cowork sandboxes, a fresh
 clone) run the unit lane only: tests that need the data carry the

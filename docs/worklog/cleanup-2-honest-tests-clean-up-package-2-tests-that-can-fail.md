@@ -6,7 +6,7 @@ status: in-flight
 terminal: desktop
 decisions: [D29, D40]
 date: 2026-12-23
-headline: 26 test files repaired where a check could never fail or passed on nothing, one of them also broken on Windows; 71 new data-feed checks, 29 of them strict expected failures that name real defects
+headline: 25 test files repaired where a check could never fail or passed on nothing, and one that broke on Windows; 71 new data-feed checks, 29 of them strict expected failures that name real defects
 surface: [tests/, TESTING.md, FILE_MANIFEST.md]
 ---
 

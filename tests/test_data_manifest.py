@@ -382,5 +382,5 @@ def test_build_records_the_data_frontier_and_keeps_it_when_the_file_is_gone(tmp_
     }
     # a rebuild from a root without the dated file keeps the recorded frontier
     (root / "data" / "bloomberg" / "sp500_ohlcv.csv").unlink()
-    assert dm.main(["build", "--root", str(root), "--out", str(out)]) == 0
+    assert dm.main(["build", "--root", str(root), "--out", str(out), "--drop-absent"]) == 0
     assert json.loads(out.read_text())["frontier"] == frontier

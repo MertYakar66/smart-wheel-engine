@@ -223,7 +223,9 @@ def test_a_root_past_the_recorded_frontier_is_flagged(tmp_path, monkeypatch):
     (root / "data" / "p.csv").write_bytes(b"date,ticker\n2026-07-02,A\n2026-09-18,A\n")
     monkeypatch.setenv("SWE_DATA_ROOT", str(root))
     note = so.live_frontier_note(manifest)
-    assert note and "the root runs to 2026-09-18" in note and "rebuild the manifest" in note
+    assert note and "the root runs to 2026-09-18" in note
+    # D29's amendment of 2026-11-17 and D40 point 19: the hint no longer says to run build
+    assert "rebuilt only on the Operator's word" in note and "data_manifest.py build" not in note
     monkeypatch.delenv("SWE_DATA_ROOT")
     assert so.live_frontier_note(manifest) is None
 

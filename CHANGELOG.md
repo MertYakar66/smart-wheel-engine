@@ -14,6 +14,21 @@ Format: `Added` / `Changed` / `Fixed` / `Deprecated` / `Docs` /
 
 ---
 
+## 2026-12-23 — clean-up package 1: safety (desktop)
+
+**Added** — `scripts/data_manifest.py`: a guard for the data manifest (D40 point 19). `build` looks only into the
+folders of a named list and refuses the account and credential names it knows inside them, and every command
+refuses a manifest that names such a path in its rows, frontier or git sources, holds an account id among its Drive
+or frontier values, or has a frontier date that is not a real one or a git source that is not a 40-character commit
+id. A rebuild refuses to lose a row
+(`--drop-absent` is the way to drop one on purpose) and to write over a manifest it cannot read. Its tests are
+`tests/test_data_manifest_guard.py`. It does not authorize a `build`.
+
+**Fixed** — `docs/PRODUCTION_READINESS.md` opens with "Not cleared for real trades: #625 is open" and names what
+the validation phase contradicts. `docs/LAPTOP_SETUP.md`, `docs/DATA_POLICY.md`,
+`docs/BLOOMBERG_TERMINAL_NEXT_SESSION.md` and the hint in `scripts/session_open.py` no longer send a reader to
+data that is not in git, to a lapsed subscription, or to a routine manifest `build`.
+
 ## 2026-12-04 — the close after #621 (desktop)
 
 **Docs** — `PROJECT_STATE.md`: `main` at `9a2bfd7`; #620's upgrade recorded under Done, with its checks, what

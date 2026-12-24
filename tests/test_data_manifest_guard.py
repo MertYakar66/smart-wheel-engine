@@ -5,17 +5,18 @@ credential-named files, "with a test that proves it". These are the tests.
 
 - **The list.** ``build`` and ``check --extra`` look only into the folders ``LISTED``
   names; today's rows are all in them.
-- **The names.** ``private_reason`` knows account and credential names in any spelling a
-  person or a program would use, copies and packed files among them, and leaves ordinary
-  data names alone.
-- **Links.** A symbolic link or a junction is never followed.
+- **The names.** ``private_reason`` knows the usual forms of account and credential names,
+  not every one, and their usual copies and packed files, and leaves most ordinary data
+  names alone.
+- **Links.** The search for files follows no symbolic link and no junction.
 - **What is said.** Counts by reason, never a name.
-- **What is refused.** A manifest that names a private path, or holds an account id, a date
-  that is not a real one or a git source that is not a commit id, to write or to use; a root
-  inside a private folder; and a rebuild over a list that is there but cannot be read.
+- **What is refused.** A manifest that names a private path, holds an account id among its
+  Drive or frontier values, or has a frontier date that is not a real one or a git source
+  that is not a 40-character commit id, to write or to use; a root in an account folder it
+  knows; and a rebuild over a list that is there but cannot be read.
 
 The names and folders the guard knows are written out here once more, on purpose: a name that
-goes missing from the script then fails a test.
+goes missing from the script then fails a test, unless another rule covers it.
 
 Every root is made under a temporary folder and passed with ``--root``, and every manifest
 is written with ``--out``: no test reads the machine's own ``SWE_DATA_ROOT`` (one sets it to a
@@ -769,8 +770,9 @@ def test_the_names_hold_even_when_the_list_names_the_fence(tmp_path, monkeypatch
 def test_build_refuses_to_write_a_manifest_that_would_carry_a_private_path(
     tmp_path, monkeypatch, capsys
 ):
-    """If the walker ever let a private path through, build writes nothing. The list before
-    is a good one and loses no row, so only this second lock can stop the build."""
+    """If the walker ever let a path through whose name the guard knows, build writes
+    nothing. The list before is a good one and loses no row, so only this second lock can
+    stop the build."""
     root = _root(tmp_path)
     out = tmp_path / "m.json"
     walk = dm.iter_root_files
@@ -793,7 +795,7 @@ def test_build_refuses_to_write_a_manifest_that_would_carry_a_private_path(
 
 @pytest.mark.parametrize("day", ["2026-02-30", "2026-99-99", "abcd-ef-gh"])
 def test_build_refuses_to_write_a_date_that_is_not_a_real_one(tmp_path, day, capsys):
-    """The last date is read from a data file: a wrong one there never reaches the list."""
+    """The last date is read from a data file: one that is no real date never reaches the list."""
     root = _root(tmp_path, private=False)
     out = tmp_path / "m.json"
     assert _build(root, out) == 0

@@ -42,9 +42,10 @@ engine ran on — the audit value the data commits used to carry, without
 the bytes. `python scripts/data_manifest.py check --root <root>` proves
 a root complete; `materialize` fills one from git; `build` regenerates
 the manifest (and carries the ledger forward), but only on the
-Operator's word (§5). Its guard keeps account folders, credential-named
-files and links out of the manifest, and it refuses to write a manifest
-that would carry one (D40 point 19).
+Operator's word (§5). Its guard keeps links, and the account and
+credential names it knows, out of the manifest, and it refuses to write
+a manifest that names such a path in its rows, frontier or git sources
+(D40 point 19). It does not know every such name (§5).
 
 ---
 
@@ -177,21 +178,22 @@ point-in-time "what data did we run on?" audit trail is the manifest,
 ledger says exactly which bytes the engine ran on, and `check` proves
 any copy against it. **A refresh no longer ends with `build`** (D29's
 amendment of 2026-11-17; D31 as amended by D40). `build` waits for its
-guard, which keeps account folders, credential-named files and links
+guard, which keeps links and the private names it knows
 out of the manifest, with its test (`scripts/data_manifest.py`,
 `tests/test_data_manifest_guard.py`), and for the Operator's word; the
 guard alone gives no word. The guard looks only into the folders its list
-`LISTED` names, those of today's rows, and refuses private names inside
-them. Under the nightly refresh D40 plans, a weekly `build` by pull
+`LISTED` names, those of today's rows, and refuses the private names it
+knows, not every one, inside them. Under the nightly refresh D40 plans, a weekly `build` by pull
 request over a named list of paths takes the
 place of "every refresh ends with `build`", once the guard and its test
 are on `main`: the Operator's yes to D40 is their word for that `build`,
 over the named paths only, and its pull request merges only while the
 Operator is present (D40 point 19). D40's work adds its new stores to
 `LISTED`, by name. Until then, `check` against the manifest as it stands
-names the files a refresh changed. `build` keeps today's rows: when files
-of rows are behind a link or not in the root, it says how many, names the
-first 20 and writes nothing. `--drop-absent` drops the absent ones on
+names the files of its rows that a refresh changed. `build` keeps a row
+for every path of the list it writes over; with a new `--out` it starts from
+nothing. When files of rows are behind a link, left out or not in the root,
+it says how many, names the first 20 and writes nothing. `--drop-absent` drops the absent ones on
 purpose, but none when another row would be lost too. When the manifest is there but cannot be read, `build` stops and
 changes nothing: restore the file, do not delete it. Every command of the
 script refuses a manifest with an account id among its Drive or frontier

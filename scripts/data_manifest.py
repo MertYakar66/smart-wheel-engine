@@ -49,8 +49,8 @@ the root, the frontier recorded before is kept.
 
 ``--root`` defaults to ``SWE_DATA_ROOT`` when set, else the repository root.
 ``check`` exits 1 on any missing or mismatched file, 0 otherwise; ``--extra``
-also lists the data files in the listed folders that the manifest does not know.
-Pure standard library; no network.
+also counts the data files in the listed folders that the manifest does not know
+and names the first of them (``--limit``). Pure standard library; no network.
 
 **The private-files guard** (D29's amendment of 2026-11-17; D31 as amended by
 D40; D40 point 19). Account files and credentials stay out of the manifest. Two
@@ -63,19 +63,26 @@ locks, the first one first:
    not opened; only code, notes and logs (``SKIP_SUFFIXES``, ``SKIP_NAMES``) are
    passed over without a count. What lies beside the four is not looked at.
 2. **The names.** Inside those folders ``private_reason`` refuses a path when
-   any part of it has an account or a credential name. Capitals, "-", "_", "."
-   and spaces separate words, case and accents do not matter, and a copy, a
-   backup or a packed file is judged by the name of its original. Digits
-   separate words too, but not for the key words, "env" and the names of two
-   words: "auth2.txt" is refused, "key2.txt", "env2.txt", "api_key2.txt" and
-   "realized_pl2026.csv" are not. When they look for files, ``build`` and
-   ``check --extra`` never follow a link or a junction.
+   any part of it has an account or a credential name it knows. Capitals, "-",
+   "_", "." and spaces separate words, accents do not matter, and a copy, a
+   backup or a packed file with a usual ending is judged by the name of its
+   original. Digits separate words too, but not for the key words, "env" and
+   the names of two words. The guard knows the usual forms, not every one:
+   "auth2.txt", "NAVHistory.csv" and "server.pem.old" are refused; "key2.txt",
+   "env2.txt", "api_key2.txt", "theta_key_2026.txt", "realized_pl2026.csv",
+   "navhistory.csv" and "server.pem_old" are not.
 
-``build`` and ``--extra`` say how many paths were left out, by reason, never
-their names. ``build`` refuses to write a manifest, and every command to use one, that
+When they look for files, ``build`` and ``check --extra`` follow no link and no
+junction below the root; ``check``, ``census`` and ``materialize`` do, for the
+rows the manifest has.
 
-- names a private path as a row, as a row's ``git_path`` or ``git_source``, in the
-  frontier or as the name of a git source, or has an account id in a ``drive`` name;
+When they finish, ``build`` and ``--extra`` say how many paths were left out, by
+reason, never their names; a folder counts as one. ``build`` refuses to write a
+manifest, and every command to use one, that
+
+- names a private path as a row, as a row's ``git_path`` or ``git_source``, as a name or a
+  ``path`` in the frontier or as the name of a git source, or has an account id in a
+  ``drive`` name;
 - has an account id as a value in ``drive`` or in a field of the frontier;
 - has a frontier date that is not exactly YYYY-MM-DD and a real date;
 - has a git source that is not a commit id: 40 characters, 0-9 and a-f. (The account-id
@@ -86,8 +93,11 @@ root in a folder named after an account store or an account id: a name that hold
 "pm-private" or another of ``ACCOUNT_PHRASES``, that is "account" or "accounts", or whose
 first word is "flex" ("flex_exports", but not "flexexports" or "flex2026").
 
-``build`` keeps every row the manifest has. When rows' files are behind a link or are
-not in the root, it says how many, names the first 20 of these rows and writes nothing;
+``build`` keeps a row for every path of the list it writes over: ``--out``, by default
+``data/DATA_MANIFEST.json``; it does not use ``--manifest``. With a new ``--out`` it starts
+from nothing: the old list's rows, sources and ``drive`` are not carried over. When rows'
+files are behind a link, left out or not in the root, it says how many, names the first 20
+of these rows and writes nothing;
 ``--drop-absent`` drops the rows whose file is not in the root, on purpose, but none when
 another row would be lost too. A manifest that is there but cannot be read (it does not
 open, is not valid JSON, has a name twice in one object, has another schema, its "files" is
@@ -347,8 +357,9 @@ TAX_FORM_KINDS: tuple[str, ...] = (
 )
 TAX_YEAR = re.compile(r"(?:19|20)\d\d")
 # An IBKR account id is "U", "DU", "F" or "DF" and digits (individual, demo, advisor and
-# demo-advisor accounts): a whole word, with a separator inside, or at the end of a longer
-# word. In the last two, eight digits that make a date are a date ("F_20260102", "etf20260102").
+# demo-advisor accounts). Known are a whole word with 6 to 9 digits and, with 7 to 9 digits,
+# one with a single separator after its letter or one grown onto a longer word. In the last
+# two, eight digits that make a date are a date ("F_20260102", "etf20260102").
 ACCOUNT_ID = re.compile(r"d?[uf]\d{6,9}")
 ACCOUNT_ID_LOOSE = re.compile(r"(?:d?[uf]|(?<![a-z])d?[uf][-_. ])(\d{7,9})(?!\d)")
 DATE_DIGITS = re.compile(r"(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])")
@@ -492,8 +503,8 @@ def private_reason(rel: str) -> str | None:
 
 def _is_link(path: str) -> bool:
     """A symbolic link, or on Windows a junction (as scripts/drive_consolidate.py's
-    _is_link): never followed. os.path.isjunction is Python 3.12's; on 3.11 a
-    junction is known by its reparse tag, which os.lstat reports on Windows."""
+    _is_link): the search for files follows none. os.path.isjunction is Python 3.12's;
+    on 3.11 a junction is known by its reparse tag, which os.lstat reports on Windows."""
     if os.path.islink(path):
         return True
     isjunction = getattr(os.path, "isjunction", None)

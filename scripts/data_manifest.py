@@ -67,23 +67,38 @@ locks, the first one first:
    the name of its original. Links and junctions are never followed.
 
 ``build`` and ``--extra`` say how many paths were left out, by reason, never
-their names. ``build`` refuses to write a manifest, and every command to use one,
-that names a private path as a row, as a row's ``git_path`` or ``git_source``, or in
-the frontier, or that has an account id in a ``drive`` key. No command takes a root in
-a folder named after an account store ("ibkr", "pm-private", "accounts", "flex...") or
-an account id.
+their names. ``build`` refuses to write a manifest, and every command to use one, that
 
-``build`` keeps every row the manifest has. When a row's file is behind a link or is
-not in the root, it names the row and writes nothing; ``--drop-absent`` drops the rows
-whose file is not in the root, on purpose.
+- names a private path as a row, as a row's ``git_path`` or ``git_source``, in the
+  frontier or as the name of a git source, or has an account id in a ``drive`` name;
+- has an account id as a value in ``drive`` or in a field of the frontier;
+- has a frontier date that is not exactly YYYY-MM-DD and a real date;
+- has a git source that is not a commit id: 40 characters, 0-9 and a-f. (The account-id
+  check is not used on these: about one commit id in sixteen looks like one by chance.)
+
+It says which of these it found and how many, never what stands there. No command takes a
+root in a folder named after an account store or an account id: a name that holds "ibkr",
+"pm-private" or another of ``ACCOUNT_PHRASES``, that is "account" or "accounts", or whose
+first word is "flex" ("flex_exports", but not "flexexports" or "flex2026").
+
+``build`` keeps every row the manifest has. When rows' files are behind a link or are
+not in the root, it says how many, names the first 20 of these rows and writes nothing;
+``--drop-absent`` drops the rows whose file is not in the root, on purpose. A manifest
+that is there but cannot be read (it does not open, is not valid JSON, has another schema,
+or its "files" is not a list of rows with a path) also stops ``build``, and no option goes
+around that: restore it, because without it the rows, sources and dates it held are lost.
 
 What the guard cannot see: it knows the usual private names, not every one. A private
 file it does not know ("bankholdings.csv", "stuff.csv") inside a listed folder becomes a
-row; so does a hard link to a private file under an ordinary name. That is why the list comes first, and why a person reads the new rows before a
-manifest is committed. A data file whose name only looks private is left out and
-counted; the files of the tickers KEY, KEYS, IBKR and FLEX are not. The guard does not
-authorize a ``build``: that still waits for the Operator's word
-(``docs/DATA_POLICY.md`` §5).
+row; so does a hard link to a private file under an ordinary name. That is why the list
+comes first, and why a person reads the new rows before a manifest is committed. A data
+file whose name only looks private is left out and counted. Price files of four tickers
+are the exception, by their exact names (".csv", ".csv.gz" or ".parquet"): "KEY.csv" and
+"KEYS.csv" pass in every listed folder, "IBKR.csv" and "FLEX.csv" only directly in the two
+per-ticker stores (``TICKER_STORES``), where a date may stand before all four
+("2025-11-22_KEY.csv"). A folder "ticker=KEY", "ticker=KEYS", "ticker=IBKR" or
+"ticker=FLEX" passes. The guard does not authorize a ``build``: that still waits for the
+Operator's word (``docs/DATA_POLICY.md`` §5).
 """
 
 from __future__ import annotations
@@ -96,7 +111,7 @@ import re
 import subprocess
 import sys
 import unicodedata
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from datetime import date
 from pathlib import Path
 
@@ -200,7 +215,8 @@ CREDENTIAL_PREFIXES: tuple[str, ...] = ("id_rsa", "id_dsa", "id_ecdsa", "id_ed25
 CREDENTIAL_WORD = re.compile(
     "credential|secret|password|passwd|passphrase|token(?!i[sz])|apikey|privatekey|accesskey|dbpass"
 )
-# A whole run.
+# A whole run. "mykey" and "thetakey" are named one by one: a word that only ends in "key"
+# may be a ticker ("WKEY") or an ordinary word ("turkey").
 CREDENTIAL_SHORT_WORDS: tuple[str, ...] = (
     "auth",
     "oauth",
@@ -212,6 +228,10 @@ CREDENTIAL_SHORT_WORDS: tuple[str, ...] = (
     "cookie",
     "cookies",
     "kubeconfig",
+    "mykey",
+    "mykeys",
+    "thetakey",
+    "thetakeys",
 )
 # Two words side by side.
 CREDENTIAL_PAIRS: tuple[tuple[str, str], ...] = (
@@ -221,8 +241,8 @@ CREDENTIAL_PAIRS: tuple[tuple[str, str], ...] = (
     ("auth", "key"),
     ("db", "pass"),
 )
-# The last word before the suffix ("key.json", "theta_key.txt"; not "key_dates.csv"), or a name
-# of two words that begins with one ("env.backup").
+# The last word, with or without the suffix ("key.json", "theta_key.txt", "my.keys"; not
+# "key_dates.csv"), or a name of two words that begins with one ("env.backup").
 KEY_WORDS: tuple[str, ...] = ("key", "keys", "keyfile")
 CREDENTIAL_STEMS: tuple[str, ...] = (*KEY_WORDS, "env")
 # KeyCorp, Keysight, Interactive Brokers and Flex are tickers too: the per-ticker stores name
@@ -322,6 +342,10 @@ TAX_YEAR = re.compile(r"(?:19|20)\d\d")
 ACCOUNT_ID = re.compile(r"d?[uf]\d{6,9}")
 ACCOUNT_ID_LOOSE = re.compile(r"(?:d?[uf]|(?<![a-z])d?[uf][-_. ])(\d{7,9})(?!\d)")
 DATE_DIGITS = re.compile(r"(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])")
+# The values a manifest carries. date.fromisoformat alone also reads "20260102" and
+# "2026-W01-1", so the shape is checked first.
+ISO_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+COMMIT_ID = re.compile(r"[0-9a-f]{40}")
 # A Windows junction's reparse tag, as scripts/drive_consolidate.py defines it.
 JUNCTION_TAG = 0xA0000003
 
@@ -385,7 +409,7 @@ def _is_credential(name: str, base: str) -> bool:
         or any(n.endswith((".env", *CREDENTIAL_SUFFIXES)) for n in (name, base))
         or base.startswith(CREDENTIAL_PREFIXES)
         or (0 < len(base_words) <= 2 and base_words[0] in CREDENTIAL_STEMS)
-        or (bool(stem_words) and stem_words[-1] in KEY_WORDS)
+        or any(ws[-1] in KEY_WORDS for ws in (base_words, stem_words) if ws)
         or any(CREDENTIAL_WORD.search(w) for w in words)
         or any(r in CREDENTIAL_SHORT_WORDS for r in runs)
         or any(pair in CREDENTIAL_PAIRS for pair in _pairs(words))
@@ -479,30 +503,102 @@ def _through_link(root: Path, rel: str) -> bool:
     return False
 
 
-def _private_paths(manifest: dict) -> int:
-    """How many private names a manifest holds: in the rows' ``path``, ``git_path`` and
-    ``git_source``, in the frontier and in the names of the git sources. The keys under
-    ``drive`` name Drive folders, the fence's among them: there only an account id counts."""
-    keys = ("path", "git_path", "git_source")
-    named = [f.get(key) for f in manifest.get("files", []) for key in keys]
-    frontier = manifest.get("frontier") or {}
-    named += [*frontier, *(f.get("path") for f in frontier.values())]
-    named += [*(manifest.get("git_sources") or {})]
-    return sum(1 for rel in named if rel and private_reason(str(rel))) + sum(
-        1 for name in (manifest.get("drive") or {}) if _has_account_id(_fold(name))
+def _is_real_date(value: object) -> bool:
+    if not (isinstance(value, str) and ISO_DATE.fullmatch(value)):
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _texts(value: object) -> Iterator[str]:
+    """Every text in a JSON value, at any depth, the names in its objects among them."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for name, inner in value.items():
+            yield name
+            yield from _texts(inner)
+    elif isinstance(value, list):
+        for inner in value:
+            yield from _texts(inner)
+
+
+def _by_name(value: object) -> dict:
+    """A part of a manifest that should be an object. One that is not is kept as a single
+    value without a name, so that the checks of the values see it."""
+    return value if isinstance(value, dict) else {"": value} if value else {}
+
+
+def _faults(manifest: dict) -> str:
+    """What bars a manifest from being written or used, by kind and number, or "". What
+    stands there is never repeated.
+
+    The names under ``drive`` are those of Drive folders, the fence's among them: there only
+    an account id counts. The account-id check is not used on the git sources, because it
+    takes about one ordinary commit id in sixteen for an account id."""
+    frontier, sources, drive = (
+        _by_name(manifest.get(part)) for part in ("frontier", "git_sources", "drive")
     )
+    dated = [f if isinstance(f, dict) else {"": f} for f in frontier.values()]
+    named = [f.get(key) for f in manifest["files"] for key in ("path", "git_path", "git_source")]
+    named += [*frontier, *(f.get("path") for f in dated), *sources]
+    values = [*drive.values(), *({**f, "path": None} for f in dated)]  # the path is above
+    found = (
+        (
+            sum(1 for rel in named if rel and private_reason(str(rel)))
+            + sum(1 for name in drive if _has_account_id(_fold(name))),
+            "private path(s)",
+        ),
+        (
+            sum(1 for text in _texts(values) if _has_account_id(_fold(text))),
+            "account id(s) as a value",
+        ),
+        (
+            sum(1 for f in dated if not _is_real_date(f.get("last_date"))),
+            "frontier date(s) that are not a real YYYY-MM-DD",
+        ),
+        (
+            sum(1 for c in sources.values() if not (isinstance(c, str) and COMMIT_ID.fullmatch(c))),
+            "git source(s) that are not a 40-character commit id",
+        ),
+    )
+    return ", ".join(f"{n} {kind}" for n, kind in found if n)
+
+
+def _read_manifest(path: Path) -> tuple[dict, str]:
+    """The manifest at ``path`` and "", or ``{}`` and what is wrong with it. What stands in
+    the file is never repeated."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            m = json.load(fh)
+    except OSError:
+        return {}, "cannot be opened"
+    except (ValueError, RecursionError):
+        return {}, "is not valid JSON in UTF-8"
+    if not isinstance(m, dict):
+        return {}, "is not a JSON object"
+    if m.get("schema") != SCHEMA:
+        return {}, f"does not have schema {SCHEMA}"
+    rows = m.get("files")
+    if not isinstance(rows, list) or not all(
+        isinstance(r, dict) and isinstance(r.get("path"), str) and r["path"] for r in rows
+    ):
+        return {}, 'has no "files" list of rows with a path'
+    return m, ""
 
 
 def load_manifest(path: Path) -> dict:
-    with open(path, encoding="utf-8") as fh:
-        m = json.load(fh)
-    if m.get("schema") != SCHEMA:
-        raise SystemExit(f"manifest schema {m.get('schema')!r} != {SCHEMA} ({path})")
-    private = _private_paths(m)
-    if private:
+    m, wrong = _read_manifest(path)
+    if wrong:
+        raise SystemExit(f"manifest {path} {wrong}")
+    faults = _faults(m)
+    if faults:
         raise SystemExit(
-            f"manifest {path} carries {private} private path(s) (account or credential; "
-            "names not shown): remove them before using it (the guard, D40 point 19)"
+            f"manifest {path} carries {faults} (not shown): correct it before using it "
+            "(the guard, D40 point 19)"
         )
     return m
 
@@ -591,15 +687,23 @@ def _guard_line(left_out: dict[str, int]) -> str:
 def cmd_build(args: argparse.Namespace) -> int:
     root = resolve_root(args.root)
     out = Path(args.out) if args.out else DEFAULT_MANIFEST
-    previous = _load_previous(out)
-    if _private_paths(previous):
+    previous, wrong = ({"files": []}, "") if _is_absent(out) else _read_manifest(out)
+    if wrong:
         print(
-            f"build refused: {out} already carries {_private_paths(previous)} private path(s) "
-            "(names not shown); remove them first",
+            f"build refused: {out} is there but {wrong}, so it is left as it was. Restore it from "
+            "its last good version (the committed one: git restore --source=HEAD data/DATA_MANIFEST.json); "
+            "do not delete it: the rows, sources and dates it held would be lost",
             file=sys.stderr,
         )
         return 2
-    prev_files = {f["path"]: f for f in previous.get("files", [])}
+    faults = _faults(previous)
+    if faults:
+        print(
+            f"build refused: {out} already carries {faults} (not shown); correct it first",
+            file=sys.stderr,
+        )
+        return 2
+    prev_files = {f["path"]: f for f in previous["files"]}
     files = []
     left_out: dict[str, int] = {}
     for rel, p in iter_root_files(root, left_out, prev_files):
@@ -628,7 +732,7 @@ def cmd_build(args: argparse.Namespace) -> int:
             why = "not in the root" if rel in absent else "there, but behind a link or left out"
             print(f"  LOST       {rel} ({why})", file=sys.stderr)
         return 2
-    frontier = dict(previous.get("frontier", {}))  # kept when a dated file is absent
+    frontier = dict(previous.get("frontier") or {})  # kept when a dated file is absent
     for name, rel in FRONTIER_FILES:
         p = root / rel
         if private_reason(rel) or _through_link(root, rel):
@@ -653,11 +757,10 @@ def cmd_build(args: argparse.Namespace) -> int:
         manifest["frontier"] = frontier
     manifest["counts"] = _counts(files)
     manifest["files"] = files
-    carried = _private_paths(manifest)
-    if carried:  # the walker left a private path in: refuse, and write nothing
+    faults = _faults(manifest)
+    if faults:  # the walker let a private path in, or a data file has a wrong date
         print(
-            f"build refused: {carried} row(s) would carry a private path (names not shown); "
-            f"{out} is left as it was",
+            f"build refused: the new list would carry {faults} (not shown); nothing is written",
             file=sys.stderr,
         )
         return 2
@@ -729,16 +832,16 @@ def cmd_check(args: argparse.Namespace) -> int:
     return 1 if (missing or mismatched) else 0
 
 
-def _load_previous(path: Path) -> dict:
-    """The manifest already at ``path`` (for ledger carry-over), or ``{}``."""
-    if not path.is_file():
-        return {}
+def _is_absent(path: Path) -> bool:
+    """Nothing stands at ``path``, not even a link to nowhere. Where this user may not look,
+    something may stand: that is not "absent"."""
     try:
-        with open(path, encoding="utf-8") as fh:
-            m = json.load(fh)
-    except (OSError, ValueError):
-        return {}
-    return m if isinstance(m, dict) and m.get("schema") == SCHEMA else {}
+        os.lstat(path)
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    return False
 
 
 def _git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:

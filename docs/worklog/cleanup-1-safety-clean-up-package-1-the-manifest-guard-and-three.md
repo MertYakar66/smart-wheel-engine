@@ -29,11 +29,19 @@ listed name is a leak even without the bytes. The pages `docs/PRODUCTION_READINE
   suffix. Capitals, digits and separators split words, and a copy, a backup or a packed file is judged by its
   original's name. Links and junctions are never followed.
 - **What it says and refuses.** `build` counts what it left out by reason, never by name. It refuses to write a
-  manifest that names a private path as a row, as a row's `git_path` or `git_source`, or in the frontier, and every
-  command refuses to use one. No command takes a root inside a folder named after an account store or an account id.
-- **No row is lost in silence.** When the file of a row is behind a link or not in the root, `build` names the row
-  and writes nothing. `--drop-absent` drops the rows whose file is gone, on purpose. Before this package, `build`
-  dropped an absent file's row without a word.
+  manifest that names a private path as a row, as a row's `git_path` or `git_source`, in the frontier or as the name
+  of a git source, and every command refuses to use one. No command takes a root inside a folder named after an
+  account store or an account id.
+- **The values too.** The same refusal holds for an account id as a value under `drive` or in a field of the
+  frontier, for a frontier date that is not exactly YYYY-MM-DD and a real date, and for a git source that is not 40
+  characters 0-9 and a-f. The message says which kind and how many, never the value. The account-id check is not
+  used on commit ids: it takes 5.6 % of this repository's own 1,607 for account ids.
+- **No row is lost in silence.** When the files of rows are behind a link or not in the root, `build` says how many,
+  names the first 20 and writes nothing. `--drop-absent` drops the rows whose file is gone, on purpose. Before this
+  package, `build` dropped an absent file's row without a word.
+- **A damaged manifest is never written over.** When the manifest is there but does not open, is not valid JSON, has
+  another schema, or its `files` is not a list of rows with a path, `build` stops, leaves it byte for byte as it was,
+  and says to restore it. Before, `build` took it for "none yet", and its rows, sources and dates were lost.
 - **The hint** in `scripts/session_open.py` no longer tells a reader to run `build`.
 - **The pages.** `docs/PRODUCTION_READINESS.md` opens with "Not cleared for real trades: #625 is open" and a note
   on what the validation phase contradicts. `docs/LAPTOP_SETUP.md` no longer says the Bloomberg files are in git,
@@ -44,15 +52,24 @@ listed name is a leak even without the bytes. The pages `docs/PRODUCTION_READINE
 ## Evidence
 
 - `python -m pytest tests/test_data_manifest_guard.py tests/test_data_manifest.py tests/test_session_open.py -q`:
-  335 passed. The guard's tests use made-up folders only.
-- The committed manifest's 144 paths, with their `git_path` and the frontier, pass both locks (a test holds it).
+  952 passed. The guard's tests use made-up folders only.
+- The committed manifest's 144 paths, with their `git_path` and the frontier, pass both locks, and its values pass
+  their checks (a test holds it).
+- The guard was broken on purpose in 277 ways, one at a time, and the first two test files were run each time: 268
+  made a test fail. The other 9 change nothing, because another rule covers the same names or dates; the broken and
+  the whole guard gave the same answers on 278,698 made-up names and 81,475 made-up dates.
 
 ## Unresolved / handoff
 
 - Inside a listed folder the guard goes by the usual private names, not by every one. A private file it does not
   know ("bankholdings.csv", "stuff.csv") becomes a row, and so does a hard link to a private file under an ordinary
   name. A person reads the new rows before a manifest is committed. A data file whose name only looks private is
-  left out and counted; the files of the tickers KEY, KEYS, IBKR and FLEX are not.
+  left out and counted. Price files of four tickers are the exception, by their exact names: those of KEY and KEYS
+  pass in every listed folder, those of IBKR and FLEX only in `data_raw/ohlcv` and `data_raw/yfinance/options`.
+- Three smaller points stay open. A file renamed only in capitals stops `build` on Windows. A dated IBKR file name
+  passes in both per-ticker stores, though only one of them uses dates. Names such as "key_ratios.txt" and
+  "env_notes.txt" are left out and counted, though they are not private.
+- `scripts/session_open.py` reads the manifest's frontier without these checks.
 - Words that market data also uses stay public on purpose: "holding", "transactions", "margin", "session",
   "statement", "trades", "orders" and a bare "1099".
 - The guard gives no permission to run `build`. D40's work adds its new stores to the list.

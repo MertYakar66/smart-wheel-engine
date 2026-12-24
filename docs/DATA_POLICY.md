@@ -189,10 +189,15 @@ are on `main`: the Operator's yes to D40 is their word for that `build`,
 over the named paths only, and its pull request merges only while the
 Operator is present (D40 point 19). D40's work adds its new stores to
 `LISTED`, by name. Until then, `check` against the manifest as it stands
-names the files a refresh changed. `build` keeps today's rows: when the file
-of one is behind a link or not in the root, it names the row and writes
-nothing, unless `--drop-absent` drops the absent ones on purpose. A person
-reads the new rows before the manifest is committed.
+names the files a refresh changed. `build` keeps today's rows: when files
+of rows are behind a link or not in the root, it says how many, names the
+first 20 and writes nothing, unless `--drop-absent` drops the absent ones on
+purpose. When the manifest is there but cannot be read, `build` stops and
+changes nothing: restore the file, do not delete it. Every command of the
+script refuses a manifest with an account id among its Drive or frontier
+values, a frontier date that is not a real YYYY-MM-DD, or a git source that
+is not a 40-character commit id. A person reads the new rows before the
+manifest is committed.
 
 > **The `*_yf.csv` files are currently UNCONSUMED parallel files.** The
 > connector (`engine/data_connector.py`) reads `sp500_fundamentals.csv`

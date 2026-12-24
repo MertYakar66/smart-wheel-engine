@@ -18,8 +18,10 @@ Format: `Added` / `Changed` / `Fixed` / `Deprecated` / `Docs` /
 
 **Added** — `scripts/data_manifest.py`: a guard for the data manifest (D40 point 19). `build` looks only into the
 folders of a named list and refuses account and credential names inside them, and every command refuses a manifest
-that names a private path. A rebuild refuses to lose a row (`--drop-absent` is the way to drop one on purpose).
-Its tests are `tests/test_data_manifest_guard.py`. It does not authorize a `build`.
+that names a private path, holds an account id among its Drive or frontier values, or has a frontier date that is
+not a real one or a git source that is not a 40-character commit id. A rebuild refuses to lose a row
+(`--drop-absent` is the way to drop one on purpose) and to write over a manifest it cannot read. Its tests are
+`tests/test_data_manifest_guard.py`. It does not authorize a `build`.
 
 **Fixed** — `docs/PRODUCTION_READINESS.md` opens with "Not cleared for real trades: #625 is open" and names what
 the validation phase contradicts. `docs/LAPTOP_SETUP.md`, `docs/DATA_POLICY.md`,

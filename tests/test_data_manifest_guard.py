@@ -10,8 +10,12 @@ credential-named files, "with a test that proves it". These are the tests.
   data names alone.
 - **Links.** A symbolic link or a junction is never followed.
 - **What is said.** Counts by reason, never a name.
-- **What is refused.** A manifest that names a private path, to write or to use, and a root
-  inside a private folder.
+- **What is refused.** A manifest that names a private path, or holds an account id, a date
+  that is not a real one or a git source that is not a commit id, to write or to use; a root
+  inside a private folder; and a rebuild over a list that is there but cannot be read.
+
+The names and folders the guard knows are written out here once more, on purpose: a name that
+goes missing from the script then fails a test.
 
 Every root is made under a temporary folder and passed with ``--root``, and every manifest
 is written with ``--out``: no test reads ``SWE_DATA_ROOT`` or writes the committed manifest.
@@ -102,8 +106,8 @@ def _root(tmp_path: Path, private: bool = True) -> Path:
     return root
 
 
-def _build(root: Path, out: Path) -> int:
-    return dm.main(["build", "--root", str(root), "--out", str(out)])
+def _build(root: Path, out: Path, *options: str) -> int:
+    return dm.main(["build", "--root", str(root), "--out", str(out), *options])
 
 
 def _paths(out: Path) -> set[str]:
@@ -234,6 +238,16 @@ def _paths(out: Path) -> set[str]:
         "data/U_" + "1234567.csv",
         "data/DU " + "7654321.csv",
         "data/realizedpnl.csv",
+        # only the ticker's own file name passes in the two stores: nothing before or after it
+        "data_raw/ohlcv/my_IBKR.csv",
+        "data_raw/ohlcv/x2025-11-22_IBKR.csv",
+        "data_raw/yfinance/options/old_2025-11-22_FLEX.csv",
+        "data_raw/ohlcv/IBKR.csv_2026.csv",
+        "data/features/regime/ticker=IBKR_2026/data.parquet",
+        "data/p\u00f3sitions.csv",  # an accent
+        # a demo id of six digits, and nine digits that only begin like a date
+        "data/" + "DU" + "123456" + ".csv",
+        "data_raw/ohlcv/F_" + "202601021" + ".csv",
     ],
 )
 def test_account_paths_are_private(rel):
@@ -302,6 +316,34 @@ def test_account_paths_are_private(rel):
         "data/env.backup",
         "data/env.bak",
         "data/env (1)",
+        # a key file whose own name has a dot, or no suffix at all
+        "data/bloomberg/my.keys.txt",
+        "data/bloomberg/my.keys",
+        "data/bloomberg/my.keys.gz",
+        "data/bloomberg/prod.theta-key.txt",
+        "data/bloomberg/prod.theta-key",
+        "data/bloomberg/prod.keyfile",
+        # two words grown together: these compounds, alone or beside other words
+        "data/bloomberg/mykey.txt",
+        "data/bloomberg/mykeys.txt",
+        "data/bloomberg/thetakey.txt",
+        "data/bloomberg/thetakeys.txt",
+        "data/bloomberg/THETAKEY.txt",
+        "data/bloomberg/thetakey2026.csv",
+        "data/bloomberg/apikey.txt",
+        "data/bloomberg/privatekey.txt",
+        "data/bloomberg/accesskey.txt",
+        # a name that begins with a key word, a dotted .env, a copy of a key or of a tool's folder
+        "data/bloomberg/keys_prod.txt",
+        "data/bloomberg/key-prod",
+        "data/bloomberg/.env.prod.eu",
+        "data/bloomberg/server.pem (1)",
+        "data/bloomberg/.ssh (1)/config",
+        "data\\.ssh\\config",
+        # only the ticker's own file name passes
+        "data/bloomberg/KEY.csv.pem",
+        "data_raw/ohlcv/my_KEY.csv",
+        "data/features/regime/ticker=KEY.pem/part.parquet",
     ],
 )
 def test_credential_paths_are_private(rel):
@@ -376,10 +418,128 @@ def test_credential_paths_are_private(rel):
         "data/sp500_1099.csv",
         "data/bars_1099.csv",
         "data/form_1099.csv",
+        "data_raw/vendor/SPX_1099_20500.csv",  # two strikes, not a year
+        "data_raw/vendor/SPX_20500_1099.csv",
+        # a word that only ends in "key", or holds a compound by chance
+        "data_raw/ohlcv/WKEY.csv",
+        "data_raw/yfinance/options/2025-11-22_WKEY.csv",
+        "data/bloomberg/WKEY.csv",
+        "data/bloomberg/monkey.csv",
+        "data/bloomberg/turkey.csv",
+        "data/bloomberg/keystone.csv",
+        "data/bloomberg/economykeyrates.csv",
+        "data/bloomberg/KEY.csv",
+        "data/bloomberg/KEYS.parquet",
+        "data\\bloomberg\\KEY.csv",
+        # ten digits after the letter are no account id (a time in seconds)
+        "data_raw/vendor/F" + "1764547200" + ".csv",
+        "data_raw/vendor/U" + "123456" + "ab.csv",
     ],
 )
 def test_ordinary_data_paths_are_not_private(rel):
     assert dm.private_reason(rel) is None
+
+
+@pytest.mark.parametrize(
+    "name",
+    # the account words, each alone
+    """account.csv accounts.csv acct.csv accts.csv broker.csv brokers.csv tws.csv ib.csv
+    ibgateway.csv position.csv positions.csv mypositions.csv holdings.csv portfolio.csv
+    portfolios.csv ledger.csv ledgers.csv balances.csv statements.csv nav.csv fills.csv
+    executions.csv flexexports.csv mypnl.csv p_l.csv realized_pl.csv unrealized_pl.csv""".split()
+    # the phrases, grown together or inside a longer word
+    + """pmprivate.csv myibkrdata.csv interactivebrokers.csv brokerage.csv accountbalance.csv
+    accountstatement.csv accountsummary.csv activitystatement.csv openposition.csv
+    myflexquery.csv profitandloss.csv profitloss.csv portfolioanalyst.csv netliquidation.csv
+    tradeconfirm.csv dividendsreceived.csv dividendreceived.csv taxlot.csv realizedgain.csv
+    costbasis.csv washsale.csv w8ben.csv""".split()
+    # the tax forms
+    + """1099-b.pdf 1099-div.pdf 1099-int.pdf 1099-misc.pdf 1099-oid.pdf 1099-composite.pdf
+    1099-k.pdf 1099-nec.pdf 1099-r.pdf 1099-s.pdf 1099-tax.pdf 1099_1999.pdf""".split(),
+)
+def test_every_account_name_is_known(name):
+    assert dm.private_reason(f"data/bloomberg/{name}") == "account"
+
+
+@pytest.mark.parametrize(
+    "name",
+    # the files and folders of tools
+    """.env .env.local .netrc _netrc .pgpass .pypirc .npmrc .git-credentials .boto .ssh .aws .azure
+    .gnupg .kube rclone.conf id_rsa id_dsa id_ecdsa id_ed25519""".split()
+    # the suffixes
+    + """server.pem server.key server.p8 server.p12 server.pfx server.jks server.keystore
+    server.kdbx server.ppk server.gpg server.age server.asc server.ovpn prod.env""".split()
+    # the words
+    + """mycredentials.csv mysecrets.csv mypasswords.csv mypasswd.csv mypassphrase.csv
+    mytokens.csv myapikeys.csv myprivatekeys.csv myaccesskeys.csv mydbpass.csv auth.csv oauth.csv
+    creds.csv rclone.csv pwd.csv jwt.csv bearer.csv cookie.csv cookies.csv kubeconfig.csv
+    api_key_prod.csv private_key_prod.csv access_key_prod.csv auth_key_prod.csv db_pass.csv
+    theta_key.csv theta_keys.csv theta_keyfile.csv key.csv keys.csv keyfile.csv env.csv""".split()
+    # a copy, a backup or a packed file, by the name of its original
+    + """server.pem.bak server.pem.old server.pem.orig server.pem.backup server.pem.save
+    server.pem.tmp server.pem.txt server.pem.gz server.pem.zip server.pem.7z server.pem.tar
+    server.pem.tgz server.pem.bz2 server.pem.xz server.pem.zst server.pem.rar server.pem~
+    key_backup.json""".split()
+    + ["env (1)", "env - Copy", "Copy of .pgpass"],
+)
+def test_every_credential_name_is_known(name):
+    assert dm.private_reason(f"data/bloomberg/{name}") == "credential"
+
+
+# --------------------------------------------------------------------------
+# the list: which folders are looked into
+# --------------------------------------------------------------------------
+
+
+def test_the_list_of_folders_is_the_agreed_one():
+    """A wider list is a decision, not a slip: a new store is added here and in ``LISTED``
+    together, by name (D40 point 19)."""
+    assert dm.LISTED == (
+        "data/bloomberg",
+        "data/features/_lineage/lineage.parquet",
+        "data/features/_registry/registry.json",
+        "data/features/dynamics/ticker=AAPL",
+        "data/features/events/ticker=AAPL",
+        "data/features/labels/ticker=AAPL",
+        "data/features/options_features/ticker=AAPL",
+        "data/features/regime/ticker=AAPL",
+        "data/features/technical/ticker=AAPL",
+        "data/features/vol_edge/ticker=AAPL",
+        "data/features/volatility/ticker=AAPL",
+        "data_raw/bloomberg/ticks",
+        "data_raw/ohlcv",
+        "data_raw/yfinance/options",
+        "data_raw/sp500_constituents_current.csv",
+        "data_processed/trade_universe",
+        "data_archive/backup-drive-tier-c-2026-07-22",
+        "data_archive/claude-daybot-bloomberg-pull",
+        "data_archive/data-drive-migration",
+        "data_archive/deep-history-bloomberg-raw",
+    )
+    assert dm.TICKER_STORES == ("data_raw/ohlcv", "data_raw/yfinance/options")
+
+
+@pytest.mark.parametrize(
+    "rel",
+    [
+        "data_processed/ibkr/plain.csv",
+        "data_archive/drive-legacy/plain.csv",
+        "data/plain.csv",
+        "data/bloomberg_old/plain.csv",  # begins like a listed folder
+        "data/features/regime/ticker=MSFT/part.parquet",
+        "data_raw/plain.csv",
+        "data_raw/ohlcv_new/plain.csv",
+        "data_processed/plain.csv",
+    ],
+)
+def test_a_folder_beside_the_listed_ones_is_not_listed(rel):
+    assert not dm._is_listed(rel, folder=False)
+
+
+def test_a_listed_folder_is_known_in_any_case():
+    """Windows shows a folder as it was first written: "Data\\Bloomberg" is the listed one."""
+    assert dm._is_listed("Data/Bloomberg/x.csv", folder=False)
+    assert dm._is_listed("data/features/regime/TICKER=aapl/part.parquet", folder=False)
 
 
 # --------------------------------------------------------------------------
@@ -459,6 +619,21 @@ def test_a_rebuild_never_loses_a_row_in_silence(tmp_path, capsys):
     assert _paths(out) == set(_PUBLIC) - {gone}
 
 
+def test_the_first_twenty_lost_rows_are_named(tmp_path, capsys):
+    root = _root(tmp_path, private=False)
+    ticks = [f"data_raw/bloomberg/ticks/T{n:02d}.csv" for n in range(23)]
+    _write(root, dict.fromkeys(ticks, b"x\n"))
+    out = tmp_path / "m.json"
+    assert _build(root, out) == 0
+    for rel in ticks:
+        (root / rel).unlink()
+    capsys.readouterr()
+    assert _build(root, out) == 2
+    err = capsys.readouterr().err
+    assert "build refused: 23 row(s)" in err
+    assert [rel for rel in ticks if f"LOST       {rel} " in err] == ticks[:20]
+
+
 def _refuses_rows_behind(root: Path, out: Path, capsys) -> None:
     """The folder of a row became a link: even ``--drop-absent`` must not drop the row."""
     before = out.read_text(encoding="utf-8")
@@ -492,6 +667,36 @@ def test_rows_behind_a_junction_stop_the_build(tmp_path, capsys):
         _refuses_rows_behind(root, out, capsys)
     finally:
         os.rmdir(deep)  # removes the junction only, never its target
+
+
+def test_rows_behind_a_link_to_nowhere_are_not_absent(tmp_path, monkeypatch, capsys):
+    """The folder of a row became a link and its target is gone. The file cannot be seen, but
+    nobody dropped it: ``--drop-absent`` must not drop the row."""
+    root = _root(tmp_path, private=False)
+    out = tmp_path / "m.json"
+    assert _build(root, out) == 0
+    deep = root / "data" / "bloomberg" / "deep"
+    deep.rename(tmp_path / "moved")
+    monkeypatch.setattr(dm, "_is_link", lambda path: Path(path) == deep)
+    assert not (deep / "slice.csv.gz").exists()
+    _refuses_rows_behind(root, out, capsys)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="junctions are a Windows feature")
+def test_rows_behind_a_junction_to_nowhere_are_not_absent(tmp_path, capsys):
+    winapi = pytest.importorskip("_winapi")
+    root = _root(tmp_path, private=False)
+    out = tmp_path / "m.json"
+    assert _build(root, out) == 0
+    deep, moved = root / "data" / "bloomberg" / "deep", tmp_path / "moved"
+    deep.rename(moved)
+    winapi.CreateJunction(str(moved), str(deep))
+    moved.rename(tmp_path / "gone")
+    try:
+        assert not (deep / "slice.csv.gz").exists()
+        _refuses_rows_behind(root, out, capsys)
+    finally:
+        os.rmdir(deep)  # removes the junction only
 
 
 @pytest.mark.parametrize("linked", ["file", "folder"])
@@ -535,21 +740,158 @@ def test_the_names_hold_even_when_the_list_names_the_fence(tmp_path, monkeypatch
 def test_build_refuses_to_write_a_manifest_that_would_carry_a_private_path(
     tmp_path, monkeypatch, capsys
 ):
-    """If the walker ever let a private path through, build writes nothing."""
+    """If the walker ever let a private path through, build writes nothing. The list before
+    is a good one and loses no row, so only this second lock can stop the build."""
     root = _root(tmp_path)
     out = tmp_path / "m.json"
-    out.write_text("the manifest before\n", encoding="utf-8")
+    walk = dm.iter_root_files
+    assert _build(root, out) == 0
+    before = out.read_bytes()
     leak = "data_processed/ibkr/positions.csv"
 
     def leaky_walk(root_, left_out=None, rows=()):
+        yield from walk(root_, left_out, rows)
         yield leak, root_ / leak
 
     monkeypatch.setattr(dm, "iter_root_files", leaky_walk)
+    capsys.readouterr()
     assert _build(root, out) == 2
     captured = capsys.readouterr()
-    assert "build refused: 1 row(s) would carry a private path" in captured.err
+    assert "build refused: the new list would carry 1 private path(s)" in captured.err
     assert "positions" not in captured.out + captured.err
-    assert out.read_text(encoding="utf-8") == "the manifest before\n"
+    assert out.read_bytes() == before
+
+
+@pytest.mark.parametrize("day", ["2026-02-30", "2026-99-99", "abcd-ef-gh"])
+def test_build_refuses_to_write_a_date_that_is_not_a_real_one(tmp_path, day, capsys):
+    """The last date is read from a data file: a wrong one there never reaches the list."""
+    root = _root(tmp_path, private=False)
+    out = tmp_path / "m.json"
+    assert _build(root, out) == 0
+    before = out.read_bytes()
+    _write(root, {dm.FRONTIER_FILES[0][1]: f"date,close\n2026-01-02,1\n{day},2\n".encode()})
+    capsys.readouterr()
+    assert _build(root, out) == 2
+    captured = capsys.readouterr()
+    assert "the new list would carry 1 frontier date(s)" in captured.err
+    assert day not in captured.out + captured.err
+    assert out.read_bytes() == before
+
+
+# --------------------------------------------------------------------------
+# build over a list that is there but cannot be read: it stops, and changes nothing
+# --------------------------------------------------------------------------
+
+
+def _list_bytes(**changes) -> bytes:
+    row = {"path": "data/bloomberg/x.csv", "size": 1, "sha256": "0" * 64, "group": "bloomberg"}
+    manifest = {"schema": dm.SCHEMA, "note": f"kept by {_ID}", "files": [row], **changes}
+    return json.dumps({k: v for k, v in manifest.items() if v != "left out"}).encode()
+
+
+_DAMAGED = {
+    "empty": b"",
+    "broken JSON": b'{"schema": 2, "note": "' + _ID.encode(),
+    "cut in half": _list_bytes()[:90],
+    "a merge conflict": b"<<<<<<< HEAD\n" + _list_bytes() + b"\n=======\n",
+    "UTF-16": _list_bytes().decode().encode("utf-16"),
+    "not UTF-8": _list_bytes().replace(b"kept", b"k\xe9pt"),
+    "nested without end": b"[" * 200_000,
+    "a list": b"[" + _list_bytes() + b"]",
+    "a text": json.dumps(_ID).encode(),
+    "null": b"null",
+    "an older schema": _list_bytes(schema=1),
+    "a schema that is a text": _list_bytes(schema=_ID),
+    "no schema": _list_bytes(schema="left out"),
+    "no files": _list_bytes(files="left out"),
+    "files is null": _list_bytes(files=None),
+    "files is an object": _list_bytes(files={"path": "data/bloomberg/x.csv"}),
+    "a row that is a text": _list_bytes(files=["data/bloomberg/x.csv"]),
+    "a row without a path": _list_bytes(files=[{"path": "data/bloomberg/x.csv"}, {"size": 1}]),
+    "a path that is null": _list_bytes(files=[{"path": None}]),
+    "a path that is empty": _list_bytes(files=[{"path": ""}]),
+}
+
+
+def _refuses_the_damaged_list(root: Path, out: Path, capsys, *options: str) -> None:
+    capsys.readouterr()
+    assert _build(root, out, *options) == 2
+    captured = capsys.readouterr()
+    assert "build refused" in captured.err and "is left as it was" in captured.err
+    assert "Restore it" in captured.err and "do not delete it" in captured.err
+    assert _ID not in captured.out + captured.err
+
+
+@pytest.mark.parametrize("options", [[], ["--drop-absent"]], ids=["plain", "drop-absent"])
+@pytest.mark.parametrize("damage", _DAMAGED)
+def test_build_stops_at_a_list_it_cannot_read(tmp_path, damage, options, capsys):
+    root = _root(tmp_path, private=False)
+    out = tmp_path / "m.json"
+    out.write_bytes(_DAMAGED[damage])
+    _refuses_the_damaged_list(root, out, capsys, *options)
+    assert out.read_bytes() == _DAMAGED[damage]
+
+
+@pytest.mark.parametrize("denied", [["open"], ["open", "lstat"]], ids=["open", "open and look"])
+def test_build_stops_at_a_list_it_may_not_open(tmp_path, monkeypatch, denied, capsys):
+    """The list is there, and this user may not read it, or may not even see that it is there."""
+    root = _root(tmp_path, private=False)
+    out = tmp_path / "m.json"
+    out.write_bytes(_list_bytes())
+
+    def denying(real):
+        def call(path, *args, **kwargs):
+            if str(path) == str(out):
+                raise PermissionError(13, "denied")
+            return real(path, *args, **kwargs)
+
+        return call
+
+    with monkeypatch.context() as m:
+        m.setattr(dm, "open", denying(open), raising=False)
+        if "lstat" in denied:
+            m.setattr(os, "lstat", denying(os.lstat))
+        _refuses_the_damaged_list(root, out, capsys)
+    assert out.read_bytes() == _list_bytes()
+
+
+def test_build_stops_when_a_folder_stands_in_the_lists_place(tmp_path, capsys):
+    root = _root(tmp_path, private=False)
+    out = tmp_path / "m.json"
+    out.mkdir()
+    _refuses_the_damaged_list(root, out, capsys)
+    assert out.is_dir() and not list(out.iterdir())
+
+
+def test_build_stops_at_a_list_that_is_a_link_to_nowhere(tmp_path, capsys):
+    root = _root(tmp_path, private=False)
+    out = tmp_path / "m.json"
+    _link_or_skip(tmp_path / "gone.json", out)
+    _refuses_the_damaged_list(root, out, capsys)
+    assert not (tmp_path / "gone.json").exists()
+
+
+def test_build_starts_a_list_when_there_is_none(tmp_path):
+    """No list yet, in a folder that is not there yet either; then a list without rows."""
+    out = tmp_path / "new" / "m.json"
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert _build(empty, out) == 0
+    assert _paths(out) == set()
+    assert _build(_root(tmp_path, private=False), out) == 0
+    assert _paths(out) == set(_PUBLIC)
+
+
+@pytest.mark.parametrize("damage", _DAMAGED)
+@pytest.mark.parametrize("command", ["check", "census", "materialize"])
+def test_no_command_uses_a_list_it_cannot_read(tmp_path, command, damage, capsys):
+    out = tmp_path / "m.json"
+    out.write_bytes(_DAMAGED[damage])
+    with pytest.raises(SystemExit) as exc:
+        dm.main([command, "--root", str(tmp_path), "--manifest", str(out)])
+    captured = capsys.readouterr()
+    assert str(exc.value).startswith("manifest ")
+    assert _ID not in str(exc.value) + captured.out + captured.err
 
 
 def _link_or_skip(target: Path, link: Path) -> None:
@@ -646,6 +988,8 @@ def test_every_command_refuses_a_manifest_that_names_a_private_path(
         message = capsys.readouterr().err
         assert "already carries 1 private path(s)" in message
         assert out.read_text(encoding="utf-8") == before
+        assert _build(root, out, "--drop-absent") == 2  # no way around it
+        assert out.read_text(encoding="utf-8") == before
     else:
         with pytest.raises(SystemExit) as exc:
             dm.main([command, "--root", str(root), "--manifest", str(out)])
@@ -654,10 +998,207 @@ def test_every_command_refuses_a_manifest_that_names_a_private_path(
     assert "positions" not in message
 
 
+_COMMIT = "0123456789abcdef0123456789abcdef01234567"
+_DAY = {"path": "data/bloomberg/sp500_ohlcv.csv", "last_date": "2026-01-02"}
+
+
+def _refuses_values(tmp_path: Path, capsys, command: str, changes: dict, kind: str) -> None:
+    """``command`` refuses a good list with ``changes``, says ``kind`` and leaves the list."""
+    root = _root(tmp_path, private=False)  # its price file has a good date of its own
+    out = tmp_path / "m.json"
+    assert _build(root, out) == 0
+    m = json.loads(out.read_text(encoding="utf-8")) | changes
+    out.write_text(json.dumps(m), encoding="utf-8")
+    before = out.read_bytes()
+    capsys.readouterr()
+    if command == "build":
+        assert _build(root, out) == 2
+        assert _build(root, out, "--drop-absent") == 2  # no way around it
+        text = ""
+    else:
+        with pytest.raises(SystemExit) as exc:
+            dm.main([command, "--root", str(root), "--manifest", str(out)])
+        text = str(exc.value)
+    captured = capsys.readouterr()
+    text += captured.out + captured.err
+    assert f"carries 1 {kind}" in text
+    assert out.read_bytes() == before
+    for value in _texts_of(changes):
+        assert value not in text
+
+
+def _texts_of(value) -> list[str]:
+    """The values the message must not show; ordinary words of the message are not values."""
+    if isinstance(value, dict):
+        return [t for v in value.values() for t in _texts_of(v)]
+    if isinstance(value, list):
+        return [t for v in value for t in _texts_of(v)]
+    return [str(value)] if len(str(value).strip()) > 4 else []
+
+
+_COMMANDS = pytest.mark.parametrize("command", ["build", "check", "census", "materialize"])
+
+
+@_COMMANDS
+@pytest.mark.parametrize(
+    "account",
+    [_ID, _PAPER_ID.lower(), f"store of {_FA_ID}", _DEMO_FA_ID, "\U0001d414" + "1234567"],
+    ids=["plain", "small letters", "in a text", "demo advisor", "a bold U"],
+)
+@pytest.mark.parametrize(
+    "place",
+    ["drive", "drive list", "drive nested", "drive nested name", "drive as a text"]
+    + ["frontier field", "frontier nested", "frontier nested name"],
+)
+def test_every_command_refuses_an_account_id_as_a_value(tmp_path, command, account, place, capsys):
+    changes = {
+        "drive": {"drive": {"data/bloomberg": account}},
+        "drive list": {"drive": {"data/bloomberg": ["folder-id", account]}},
+        "drive nested": {"drive": {"data/bloomberg": {"ids": [{"of": account}]}}},
+        "drive nested name": {"drive": {"data/bloomberg": {account: "folder-id"}}},
+        "drive as a text": {"drive": account},
+        "frontier field": {"frontier": {"prices": {**_DAY, "note": account}}},
+        "frontier nested": {"frontier": {"prices": {**_DAY, "from": [{"x": account}]}}},
+        "frontier nested name": {"frontier": {"prices": {**_DAY, "from": {account: 1}}}},
+    }[place]
+    _refuses_values(tmp_path, capsys, command, changes, "account id(s) as a value")
+
+
+@_COMMANDS
+@pytest.mark.parametrize(
+    "day",
+    [
+        "20260102",  # Python's own reader takes these two
+        "2026-W01-1",
+        "2026-02-30",
+        "2026-13-01",
+        "0000-01-01",
+        "2026-1-2",
+        " 2026-01-02",
+        "2026-01-02\n",
+        "2026-01-02T00:00:00",
+        "２０２６-01-02",  # full-width digits
+        "yesterday",
+        "",
+        None,
+        20260102,
+        ["2026-01-02"],
+    ],
+)
+def test_every_command_refuses_a_date_that_is_not_a_real_one(tmp_path, command, day, capsys):
+    """``build`` too, though the price file in the root has a good date to put in its place."""
+    changes = {"frontier": {"prices": {**_DAY, "last_date": day}}}
+    _refuses_values(tmp_path, capsys, command, changes, "frontier date(s)")
+
+
+@_COMMANDS
+@pytest.mark.parametrize(
+    "frontier",
+    [
+        {"prices": {"path": "data/bloomberg/sp500_ohlcv.csv"}},
+        {"prices": "2026-01-02"},
+        ["2026-01-02"],
+        "2026-01-02",
+    ],
+    ids=["no date", "a text in place of a dataset", "a list", "a text"],
+)
+def test_every_command_refuses_a_frontier_without_dates(tmp_path, command, frontier, capsys):
+    _refuses_values(tmp_path, capsys, command, {"frontier": frontier}, "frontier date(s)")
+
+
+@_COMMANDS
+@pytest.mark.parametrize(
+    "commit",
+    [
+        _ID,
+        "main",
+        _COMMIT[:39],
+        _COMMIT + "0",
+        _COMMIT[:12],
+        _COMMIT.upper(),
+        _COMMIT + "\n",
+        "g" + _COMMIT[1:],
+        "",
+        None,
+        1234567,
+        [_COMMIT],
+    ],
+)
+def test_every_command_refuses_a_git_source_that_is_no_commit(tmp_path, command, commit, capsys):
+    changes = {"git_sources": {"git:main": commit}}
+    _refuses_values(tmp_path, capsys, command, changes, "git source(s)")
+
+
+@_COMMANDS
+@pytest.mark.parametrize("sources", [_ID, [_COMMIT]], ids=["a text", "a list"])
+def test_every_command_refuses_git_sources_without_names(tmp_path, command, sources, capsys):
+    _refuses_values(tmp_path, capsys, command, {"git_sources": sources}, "git source(s)")
+
+
+def test_each_kind_of_fault_is_counted_and_none_is_shown(tmp_path, capsys):
+    root = _root(tmp_path, private=False)
+    out = tmp_path / "m.json"
+    assert _build(root, out) == 0
+    m = json.loads(out.read_text(encoding="utf-8"))
+    m["files"][0]["git_path"] = _FENCED
+    m["drive"] = {"a": _ID, "b": [_PAPER_ID]}
+    m["frontier"] = {
+        "prices": {**_DAY, "last_date": _FA_ID},
+        "iv": {**_DAY, "last_date": "20260102"},
+    }
+    m["git_sources"] = {"git:main": _DEMO_FA_ID}
+    out.write_text(json.dumps(m), encoding="utf-8")
+    capsys.readouterr()
+    assert _build(root, out) == 2
+    err = capsys.readouterr().err
+    assert (
+        "already carries 1 private path(s), 3 account id(s) as a value, 2 frontier date(s)" in err
+    )
+    assert "1 git source(s)" in err
+    for value in (_ID, _PAPER_ID, _FA_ID, _DEMO_FA_ID, "20260102", "positions"):
+        assert value not in err
+
+
+def test_good_values_are_used_and_kept(tmp_path):
+    """A commit id that holds an account-shaped run by chance is a commit id: about one in
+    sixteen does. Empty and absent parts are no fault."""
+    root = _root(tmp_path, private=False)
+    out = tmp_path / "m.json"
+    assert _build(root, out) == 0
+    m = json.loads(out.read_text(encoding="utf-8"))
+    by_chance = "f" + "1234567" + "a" + _COMMIT[:31]
+    assert dm._has_account_id(by_chance)
+    m["git_sources"] = {"git:main": _COMMIT, "git:old": by_chance}
+    m["drive"] = {"data/bloomberg": "1xpRvaQglsmcUuTKgVKHR39_3H-vbdIFh", "none": None, "n": 1}
+    m["frontier"]["iv"] = {
+        "path": "data/bloomberg/sp500_vol_iv_full.csv",
+        "last_date": "2024-02-29",
+    }
+    out.write_text(json.dumps(m), encoding="utf-8")
+    for command in ("check", "census", "materialize"):
+        assert dm.main([command, "--root", str(root), "--manifest", str(out)]) == 0
+    assert _build(root, out) == 0
+    after = json.loads(out.read_text(encoding="utf-8"))
+    for part in ("git_sources", "drive", "frontier"):
+        assert after[part] == m[part]
+    m |= {"git_sources": None, "drive": None, "frontier": None}
+    out.write_text(json.dumps(m), encoding="utf-8")
+    assert dm.main(["check", "--root", str(root), "--manifest", str(out)]) == 0
+    assert _build(root, out) == 0
+
+
+@pytest.mark.parametrize("folder", ["ledger", "fills", "accounting", "flexible", "My Drive"])
+def test_an_ordinary_folder_name_is_a_root(tmp_path, folder):
+    root = tmp_path / folder
+    _write(root, _PUBLIC)
+    assert _build(root, tmp_path / "m.json") == 0
+
+
 @pytest.mark.parametrize("command", ["build", "check", "census", "materialize"])
 @pytest.mark.parametrize(
     "folder",
-    ["data_processed/ibkr", "pm-private/copy", "IBKR export", "accounts", "flex_exports", _ID],
+    ["data_processed/ibkr", "pm-private/copy", "IBKR export", "account", "accounts"]
+    + ["flex_exports", _ID],
 )
 def test_no_command_takes_a_root_in_a_private_folder(tmp_path, command, folder):
     root = tmp_path / folder
@@ -687,6 +1228,12 @@ def test_a_junction_to_a_private_folder_is_not_a_root(tmp_path):
     not (_REPO / "data" / "DATA_MANIFEST.json").exists(), reason="manifest not committed"
 )
 def test_the_committed_manifest_passes_both_locks():
-    m = dm.load_manifest(_REPO / "data" / "DATA_MANIFEST.json")  # refuses a private path
-    assert m["files"]
-    assert [f["path"] for f in m["files"] if not dm._is_listed(f["path"], folder=False)] == []
+    m = dm.load_manifest(_REPO / "data" / "DATA_MANIFEST.json")  # refuses any fault
+    rows = m["files"]
+    assert len(rows) == sum(g["files"] for g in m["counts"].values()) > 0
+    assert [f["path"] for f in rows if not dm._is_listed(f["path"], folder=False)] == []
+    named = [f[key] for f in rows for key in ("path", "git_path") if key in f]
+    named += [f["path"] for f in m["frontier"].values()]
+    assert len(named) > len(rows) + 1  # the archive rows' git_path and the frontier are in
+    assert [rel for rel in named if dm.private_reason(rel)] == []
+    assert m["git_sources"] and m["drive"] and m["frontier"]  # the values were there to check

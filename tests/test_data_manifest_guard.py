@@ -18,7 +18,8 @@ The names and folders the guard knows are written out here once more, on purpose
 goes missing from the script then fails a test.
 
 Every root is made under a temporary folder and passed with ``--root``, and every manifest
-is written with ``--out``: no test reads ``SWE_DATA_ROOT`` or writes the committed manifest.
+is written with ``--out``: no test reads the machine's own ``SWE_DATA_ROOT`` (one sets it to a
+temporary folder) or writes the committed manifest.
 The account ids are made at run time from two halves, so no account-shaped text sits in the
 repository.
 """
@@ -126,6 +127,7 @@ def _paths(out: Path) -> set[str]:
         "DATA_PROCESSED/IBKR/positions.csv",
         # the ticker's price files are let through in their stores only, by their exact names
         "data/bloomberg/IBKR.csv",
+        "data_archive/claude-daybot-bloomberg-pull/data_raw/ohlcv/IBKR.csv",
         "data_raw/ohlcv/ibkr.csv",
         "data_raw/ohlcv/IBKR_2026.csv",
         "data_raw/ohlcv/IBKR/x.csv",
@@ -245,6 +247,12 @@ def _paths(out: Path) -> set[str]:
         "data_raw/ohlcv/IBKR.csv_2026.csv",
         "data/features/regime/ticker=IBKR_2026/data.parquet",
         "data/p\u00f3sitions.csv",  # an accent
+        # only a capital keeps the words apart
+        "data/bloomberg/NAVHistory.csv",
+        "data/bloomberg/TWSLog.csv",
+        "data/bloomberg/IBExport.csv",
+        # a whole word is an id, also when its digits could be a date
+        "data/" + "U" + "20260102" + ".csv",
         # a demo id of six digits, and nine digits that only begin like a date
         "data/" + "DU" + "123456" + ".csv",
         "data_raw/ohlcv/F_" + "202601021" + ".csv",
@@ -338,6 +346,8 @@ def test_account_paths_are_private(rel):
         "data/bloomberg/key-prod",
         "data/bloomberg/.env.prod.eu",
         "data/bloomberg/server.pem (1)",
+        "data/bloomberg/server.pem .bak",
+        "data/bloomberg/Copy of id_rsa",
         "data/bloomberg/.ssh (1)/config",
         "data\\.ssh\\config",
         # only the ticker's own file name passes
@@ -430,6 +440,11 @@ def test_credential_paths_are_private(rel):
         "data/bloomberg/economykeyrates.csv",
         "data/bloomberg/KEY.csv",
         "data/bloomberg/KEYS.parquet",
+        # digits do not separate the key words, "env" and the names of two words
+        "data/bloomberg/key2.txt",
+        "data/bloomberg/env2.txt",
+        "data/bloomberg/api_key2.txt",
+        "data/bloomberg/realized_pl2026.csv",
         "data\\bloomberg\\KEY.csv",
         # ten digits after the letter are no account id (a time in seconds)
         "data_raw/vendor/F" + "1764547200" + ".csv",
@@ -682,6 +697,20 @@ def test_rows_behind_a_link_to_nowhere_are_not_absent(tmp_path, monkeypatch, cap
     _refuses_rows_behind(root, out, capsys)
 
 
+def test_drop_absent_drops_nothing_when_another_row_would_be_lost(tmp_path, monkeypatch, capsys):
+    """One file is gone, another is behind a link: only the first is absent, so neither row goes."""
+    root = _root(tmp_path, private=False)
+    out = tmp_path / "m.json"
+    assert _build(root, out) == 0
+    before = out.read_bytes()
+    (root / "data_processed/trade_universe/universe.csv").unlink()
+    monkeypatch.setattr(dm, "_is_link", lambda path: Path(path).name == "deep")
+    capsys.readouterr()
+    assert _build(root, out, "--drop-absent") == 2
+    assert "build refused: 2 row(s)" in capsys.readouterr().err
+    assert out.read_bytes() == before
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="junctions are a Windows feature")
 def test_rows_behind_a_junction_to_nowhere_are_not_absent(tmp_path, capsys):
     winapi = pytest.importorskip("_winapi")
@@ -801,7 +830,9 @@ _DAMAGED = {
     "a text": json.dumps(_ID).encode(),
     "null": b"null",
     "an older schema": _list_bytes(schema=1),
+    "a newer schema": _list_bytes(schema=3),
     "a schema that is a text": _list_bytes(schema=_ID),
+    "the right schema as a text": _list_bytes(schema="2"),
     "no schema": _list_bytes(schema="left out"),
     "no files": _list_bytes(files="left out"),
     "files is null": _list_bytes(files=None),
@@ -810,6 +841,18 @@ _DAMAGED = {
     "a row without a path": _list_bytes(files=[{"path": "data/bloomberg/x.csv"}, {"size": 1}]),
     "a path that is null": _list_bytes(files=[{"path": None}]),
     "a path that is empty": _list_bytes(files=[{"path": ""}]),
+    # Python's reader keeps the last of two parts with one name: the first part's rows would be
+    # lost, and an account id in it never seen
+    "two lists of rows": b'{"files": [{"path": "data/bloomberg/y.csv"}], ' + _list_bytes()[1:],
+    "a Drive name twice": _list_bytes(drive={"a": "folder-id"}).replace(
+        b'{"a": ', b'{"a": "' + _ID.encode() + b'", "a": '
+    ),
+    "drive is a text": _list_bytes(drive=_ID),
+    "drive is a list": _list_bytes(drive=[_ID]),
+    "git_sources is a text": _list_bytes(git_sources="0" * 40),
+    "git_sources is a list": _list_bytes(git_sources=["0" * 40]),
+    "frontier is a text": _list_bytes(frontier="2026-01-02"),
+    "frontier is a list": _list_bytes(frontier=["2026-01-02"]),
 }
 
 
@@ -871,6 +914,17 @@ def test_build_stops_at_a_list_that_is_a_link_to_nowhere(tmp_path, capsys):
     assert not (tmp_path / "gone.json").exists()
 
 
+def test_the_new_list_is_whole_before_the_old_one_is_opened(tmp_path, monkeypatch):
+    root = _root(tmp_path, private=False)
+    out = tmp_path / "m.json"
+    assert _build(root, out) == 0
+    before = out.read_bytes()
+    monkeypatch.setattr(dm, "_counts", lambda files: {"x": object()})  # JSON cannot hold it
+    with pytest.raises(TypeError):
+        _build(root, out)
+    assert out.read_bytes() == before
+
+
 def test_build_starts_a_list_when_there_is_none(tmp_path):
     """No list yet, in a folder that is not there yet either; then a list without rows."""
     out = tmp_path / "new" / "m.json"
@@ -929,6 +983,18 @@ def test_build_never_follows_a_junction(tmp_path, capsys):
         os.rmdir(junction)  # removes the junction only, never its target
 
 
+@pytest.mark.parametrize("top", ["data", "data_raw", "data_processed", "data_archive"])
+def test_a_top_folder_that_is_a_link_is_not_followed(tmp_path, monkeypatch, top, capsys):
+    root = _root(tmp_path, private=False)
+    _write(root, {"data_archive/data-drive-migration/x.csv": b"x\n"})
+    monkeypatch.setattr(dm, "_is_link", lambda path: Path(path) == root / top)
+    out = tmp_path / "m.json"
+    assert _build(root, out) == 0
+    left = _paths(out)
+    assert left and not any(rel.startswith(top + "/") for rel in left)
+    assert "link 1" in capsys.readouterr().out
+
+
 def test_check_extra_never_names_a_private_file(tmp_path, capsys):
     root = _root(tmp_path, private=False)
     out = tmp_path / "m.json"
@@ -963,13 +1029,18 @@ def _carry_private(manifest: dict, where: str) -> None:
         manifest["frontier"] = {f"positions {_ID}": last}
     elif where == "drive":
         manifest["drive"] = {f"positions of {_ID}": "folder-id"}
+    elif where == "drive, a bold U":
+        manifest["drive"] = {"positions of \U0001d414" + "1234567": "folder-id"}
+    elif where == "frontier path in a list":
+        manifest["frontier"] = {"prices": {"path": [f"positions/{_ID}"], "last_date": "2026-01-02"}}
     else:
         manifest["frontier"] = {"prices": {"path": _FENCED, "last_date": "2026-01-02"}}
 
 
 @pytest.mark.parametrize(
     "where",
-    ["path", "git_path", "git_source", "git_sources", "frontier", "frontier key", "drive"],
+    ["path", "git_path", "git_source", "git_sources", "frontier", "frontier key", "drive"]
+    + ["drive, a bold U", "frontier path in a list"],
 )
 @pytest.mark.parametrize("command", ["check", "census", "materialize", "build"])
 def test_every_command_refuses_a_manifest_that_names_a_private_path(
@@ -1047,7 +1118,7 @@ _COMMANDS = pytest.mark.parametrize("command", ["build", "check", "census", "mat
 )
 @pytest.mark.parametrize(
     "place",
-    ["drive", "drive list", "drive nested", "drive nested name", "drive as a text"]
+    ["drive", "drive list", "drive nested", "drive nested name"]
     + ["frontier field", "frontier nested", "frontier nested name"],
 )
 def test_every_command_refuses_an_account_id_as_a_value(tmp_path, command, account, place, capsys):
@@ -1056,7 +1127,6 @@ def test_every_command_refuses_an_account_id_as_a_value(tmp_path, command, accou
         "drive list": {"drive": {"data/bloomberg": ["folder-id", account]}},
         "drive nested": {"drive": {"data/bloomberg": {"ids": [{"of": account}]}}},
         "drive nested name": {"drive": {"data/bloomberg": {account: "folder-id"}}},
-        "drive as a text": {"drive": account},
         "frontier field": {"frontier": {"prices": {**_DAY, "note": account}}},
         "frontier nested": {"frontier": {"prices": {**_DAY, "from": [{"x": account}]}}},
         "frontier nested name": {"frontier": {"prices": {**_DAY, "from": {account: 1}}}},
@@ -1097,10 +1167,8 @@ def test_every_command_refuses_a_date_that_is_not_a_real_one(tmp_path, command, 
     [
         {"prices": {"path": "data/bloomberg/sp500_ohlcv.csv"}},
         {"prices": "2026-01-02"},
-        ["2026-01-02"],
-        "2026-01-02",
     ],
-    ids=["no date", "a text in place of a dataset", "a list", "a text"],
+    ids=["no date", "a text in place of a dataset"],
 )
 def test_every_command_refuses_a_frontier_without_dates(tmp_path, command, frontier, capsys):
     _refuses_values(tmp_path, capsys, command, {"frontier": frontier}, "frontier date(s)")
@@ -1114,6 +1182,7 @@ def test_every_command_refuses_a_frontier_without_dates(tmp_path, command, front
         "main",
         _COMMIT[:39],
         _COMMIT + "0",
+        "0" * 64,
         _COMMIT[:12],
         _COMMIT.upper(),
         _COMMIT + "\n",
@@ -1121,18 +1190,13 @@ def test_every_command_refuses_a_frontier_without_dates(tmp_path, command, front
         "",
         None,
         1234567,
+        int("1" * 40),
         [_COMMIT],
     ],
 )
 def test_every_command_refuses_a_git_source_that_is_no_commit(tmp_path, command, commit, capsys):
     changes = {"git_sources": {"git:main": commit}}
     _refuses_values(tmp_path, capsys, command, changes, "git source(s)")
-
-
-@_COMMANDS
-@pytest.mark.parametrize("sources", [_ID, [_COMMIT]], ids=["a text", "a list"])
-def test_every_command_refuses_git_sources_without_names(tmp_path, command, sources, capsys):
-    _refuses_values(tmp_path, capsys, command, {"git_sources": sources}, "git source(s)")
 
 
 def test_each_kind_of_fault_is_counted_and_none_is_shown(tmp_path, capsys):
@@ -1161,7 +1225,7 @@ def test_each_kind_of_fault_is_counted_and_none_is_shown(tmp_path, capsys):
 
 def test_good_values_are_used_and_kept(tmp_path):
     """A commit id that holds an account-shaped run by chance is a commit id: about one in
-    sixteen does. Empty and absent parts are no fault."""
+    seventeen does. A date may be an old one. Empty and absent parts are no fault."""
     root = _root(tmp_path, private=False)
     out = tmp_path / "m.json"
     assert _build(root, out) == 0
@@ -1174,6 +1238,7 @@ def test_good_values_are_used_and_kept(tmp_path):
         "path": "data/bloomberg/sp500_vol_iv_full.csv",
         "last_date": "2024-02-29",
     }
+    m["frontier"]["old"] = {"path": "data/bloomberg/old.csv", "last_date": "1999-12-31"}
     out.write_text(json.dumps(m), encoding="utf-8")
     for command in ("check", "census", "materialize"):
         assert dm.main([command, "--root", str(root), "--manifest", str(out)]) == 0
@@ -1198,7 +1263,7 @@ def test_an_ordinary_folder_name_is_a_root(tmp_path, folder):
 @pytest.mark.parametrize(
     "folder",
     ["data_processed/ibkr", "pm-private/copy", "IBKR export", "account", "accounts"]
-    + ["flex_exports", _ID],
+    + ["flex_exports", "FlexExports", _ID],
 )
 def test_no_command_takes_a_root_in_a_private_folder(tmp_path, command, folder):
     root = tmp_path / folder
@@ -1208,6 +1273,18 @@ def test_no_command_takes_a_root_in_a_private_folder(tmp_path, command, folder):
     with pytest.raises(SystemExit) as exc:
         dm.main([command, "--root", str(root), where, str(out)])
     assert "refused" in str(exc.value) and folder.split("/")[-1] not in str(exc.value)
+    assert not out.exists()
+
+
+@pytest.mark.parametrize("command", ["build", "check", "census", "materialize"])
+def test_a_private_root_is_refused_from_the_environment_too(tmp_path, monkeypatch, command):
+    _write(tmp_path / "pm-private", _PUBLIC)
+    monkeypatch.setenv("SWE_DATA_ROOT", str(tmp_path / "pm-private"))
+    out = tmp_path / "m.json"
+    where = "--out" if command == "build" else "--manifest"
+    with pytest.raises(SystemExit) as exc:
+        dm.main([command, where, str(out)])
+    assert "refused" in str(exc.value) and "pm-private" not in str(exc.value)
     assert not out.exists()
 
 

@@ -191,8 +191,8 @@ Operator is present (D40 point 19). D40's work adds its new stores to
 `LISTED`, by name. Until then, `check` against the manifest as it stands
 names the files a refresh changed. `build` keeps today's rows: when files
 of rows are behind a link or not in the root, it says how many, names the
-first 20 and writes nothing, unless `--drop-absent` drops the absent ones on
-purpose. When the manifest is there but cannot be read, `build` stops and
+first 20 and writes nothing. `--drop-absent` drops the absent ones on
+purpose, but none when another row would be lost too. When the manifest is there but cannot be read, `build` stops and
 changes nothing: restore the file, do not delete it. Every command of the
 script refuses a manifest with an account id among its Drive or frontier
 values, a frontier date that is not a real YYYY-MM-DD, or a git source that

@@ -59,12 +59,16 @@ locks, the first one first:
 1. **The list.** ``build`` and ``check --extra`` look only into the folders and
    files ``LISTED`` names, those of today's rows, and at the rows the manifest
    already has. A new store is added to the list by name when it is built.
-   Everything else is counted and not opened.
+   Anything else in the root's four data folders (``WALK_DIRS``) is counted and
+   not opened; only code, notes and logs (``SKIP_SUFFIXES``, ``SKIP_NAMES``) are
+   passed over without a count. What lies beside the four is not looked at.
 2. **The names.** Inside those folders ``private_reason`` refuses a path when
-   any part of it has an account or a credential name. It reads a name as a
-   person would: capitals, digits, "-", "_", "." and spaces separate words, case
-   and accents do not matter, and a copy, a backup or a packed file is judged by
-   the name of its original. Links and junctions are never followed.
+   any part of it has an account or a credential name. Capitals, "-", "_", "."
+   and spaces separate words, case and accents do not matter, and a copy, a
+   backup or a packed file is judged by the name of its original. Digits
+   separate words too, but not for the key words, "env" and the names of two
+   words: "auth2.txt" is refused, "key2.txt", "env2.txt", "api_key2.txt" and
+   "realized_pl2026.csv" are not. Links and junctions are never followed.
 
 ``build`` and ``--extra`` say how many paths were left out, by reason, never
 their names. ``build`` refuses to write a manifest, and every command to use one, that
@@ -74,7 +78,7 @@ their names. ``build`` refuses to write a manifest, and every command to use one
 - has an account id as a value in ``drive`` or in a field of the frontier;
 - has a frontier date that is not exactly YYYY-MM-DD and a real date;
 - has a git source that is not a commit id: 40 characters, 0-9 and a-f. (The account-id
-  check is not used on these: about one commit id in sixteen looks like one by chance.)
+  check is not used on these: about one commit id in seventeen looks like one by chance.)
 
 It says which of these it found and how many, never what stands there. No command takes a
 root in a folder named after an account store or an account id: a name that holds "ibkr",
@@ -83,15 +87,19 @@ first word is "flex" ("flex_exports", but not "flexexports" or "flex2026").
 
 ``build`` keeps every row the manifest has. When rows' files are behind a link or are
 not in the root, it says how many, names the first 20 of these rows and writes nothing;
-``--drop-absent`` drops the rows whose file is not in the root, on purpose. A manifest
-that is there but cannot be read (it does not open, is not valid JSON, has another schema,
-or its "files" is not a list of rows with a path) also stops ``build``, and no option goes
-around that: restore it, because without it the rows, sources and dates it held are lost.
+``--drop-absent`` drops the rows whose file is not in the root, on purpose, but none when
+another row would be lost too. A manifest that is there but cannot be read (it does not
+open, is not valid JSON, has a name twice in one object, has another schema, its "files" is
+not a list of rows with a path, or its frontier, git sources or ``drive`` is not an object)
+also stops ``build``, and no option goes around that: restore it, because without it the
+rows, sources and dates it held are lost.
 
 What the guard cannot see: it knows the usual private names, not every one. A private
 file it does not know ("bankholdings.csv", "stuff.csv") inside a listed folder becomes a
-row; so does a hard link to a private file under an ordinary name. That is why the list
-comes first, and why a person reads the new rows before a manifest is committed. A data
+row; so does a hard link to a private file under an ordinary name. An account id is known
+when its letter and digits stand together or have one "-", "_", "." or space between them,
+not in any other spelling. That is why the list comes first, and why a person reads the
+new rows before a manifest is committed. A data
 file whose name only looks private is left out and counted. Price files of four tickers
 are the exception, by their exact names (".csv", ".csv.gz" or ".parquet"): "KEY.csv" and
 "KEYS.csv" pass in every listed folder, "IBKR.csv" and "FLEX.csv" only directly in the two
@@ -342,7 +350,9 @@ TAX_YEAR = re.compile(r"(?:19|20)\d\d")
 ACCOUNT_ID = re.compile(r"d?[uf]\d{6,9}")
 ACCOUNT_ID_LOOSE = re.compile(r"(?:d?[uf]|(?<![a-z])d?[uf][-_. ])(\d{7,9})(?!\d)")
 DATE_DIGITS = re.compile(r"(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])")
-# The values a manifest carries. date.fromisoformat alone also reads "20260102" and
+# The parts of a manifest that carry values, each an object or absent.
+VALUE_PARTS: tuple[str, ...] = ("frontier", "git_sources", "drive")
+# The shapes of those values. date.fromisoformat alone also reads "20260102" and
 # "2026-W01-1", so the shape is checked first.
 ISO_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 COMMIT_ID = re.compile(r"[0-9a-f]{40}")
@@ -526,22 +536,14 @@ def _texts(value: object) -> Iterator[str]:
             yield from _texts(inner)
 
 
-def _by_name(value: object) -> dict:
-    """A part of a manifest that should be an object. One that is not is kept as a single
-    value without a name, so that the checks of the values see it."""
-    return value if isinstance(value, dict) else {"": value} if value else {}
-
-
 def _faults(manifest: dict) -> str:
     """What bars a manifest from being written or used, by kind and number, or "". What
     stands there is never repeated.
 
     The names under ``drive`` are those of Drive folders, the fence's among them: there only
     an account id counts. The account-id check is not used on the git sources, because it
-    takes about one ordinary commit id in sixteen for an account id."""
-    frontier, sources, drive = (
-        _by_name(manifest.get(part)) for part in ("frontier", "git_sources", "drive")
-    )
+    takes about one ordinary commit id in seventeen for an account id."""
+    frontier, sources, drive = (manifest.get(part) or {} for part in VALUE_PARTS)
     dated = [f if isinstance(f, dict) else {"": f} for f in frontier.values()]
     named = [f.get(key) for f in manifest["files"] for key in ("path", "git_path", "git_source")]
     named += [*frontier, *(f.get("path") for f in dated), *sources]
@@ -568,16 +570,25 @@ def _faults(manifest: dict) -> str:
     return ", ".join(f"{n} {kind}" for n, kind in found if n)
 
 
+def _each_name_once(pairs: list[tuple[str, object]]) -> dict:
+    """A JSON object, refused when a name stands in it twice: Python's reader would keep the
+    last value and drop the first, which nobody would then check or miss."""
+    names = dict(pairs)
+    if len(names) < len(pairs):
+        raise ValueError("a name twice in one object")
+    return names
+
+
 def _read_manifest(path: Path) -> tuple[dict, str]:
     """The manifest at ``path`` and "", or ``{}`` and what is wrong with it. What stands in
     the file is never repeated."""
     try:
         with open(path, encoding="utf-8") as fh:
-            m = json.load(fh)
+            m = json.load(fh, object_pairs_hook=_each_name_once)
     except OSError:
         return {}, "cannot be opened"
     except (ValueError, RecursionError):
-        return {}, "is not valid JSON in UTF-8"
+        return {}, "is not valid JSON in UTF-8, or has a name twice in one object"
     if not isinstance(m, dict):
         return {}, "is not a JSON object"
     if m.get("schema") != SCHEMA:
@@ -587,6 +598,9 @@ def _read_manifest(path: Path) -> tuple[dict, str]:
         isinstance(r, dict) and isinstance(r.get("path"), str) and r["path"] for r in rows
     ):
         return {}, 'has no "files" list of rows with a path'
+    for part in VALUE_PARTS:
+        if not isinstance(m.get(part) or {}, dict):
+            return {}, f'has a "{part}" that is not an object'
     return m, ""
 
 
@@ -764,10 +778,10 @@ def cmd_build(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 2
+    text = json.dumps(manifest, indent=1) + "\n"  # whole before the old list is opened
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "w", encoding="utf-8") as fh:
-        json.dump(manifest, fh, indent=1)
-        fh.write("\n")
+        fh.write(text)
     print(_guard_line(left_out))
     if lost:
         print(f"dropped {len(lost)} row(s) whose file is not in the root (--drop-absent)")
@@ -989,7 +1003,8 @@ def main(argv: list[str] | None = None) -> int:
             sp.add_argument(
                 "--drop-absent",
                 action="store_true",
-                help="drop the rows whose file is not in the root (default: refuse)",
+                help="drop the rows whose file is not in the root, if no other row would be lost "
+                "(default: refuse)",
             )
         if name in ("check", "materialize"):
             sp.add_argument(

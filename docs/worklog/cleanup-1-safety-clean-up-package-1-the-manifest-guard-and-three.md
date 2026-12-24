@@ -26,8 +26,9 @@ listed name is a leak even without the bytes. The pages `docs/PRODUCTION_READINE
   look only into the folders of today's rows (of the feature shards, the AAPL sample), and a new store is added
   by name. Then the names: inside those
   folders a path is refused when any part of it has an account word, an account id, a credential word or a key
-  suffix. Capitals, digits and separators split words, and a copy, a backup or a packed file is judged by its
-  original's name. Links and junctions are never followed.
+  suffix. Capitals and separators split words, and a copy, a backup or a packed file is judged by its original's
+  name. Digits split words too, but not for the key words, "env" and the names of two words. Links and junctions
+  are never followed.
 - **What it says and refuses.** `build` counts what it left out by reason, never by name. It refuses to write a
   manifest that names a private path as a row, as a row's `git_path` or `git_source`, in the frontier or as the name
   of a git source, and every command refuses to use one. No command takes a root inside a folder named after an
@@ -37,11 +38,13 @@ listed name is a leak even without the bytes. The pages `docs/PRODUCTION_READINE
   characters 0-9 and a-f. The message says which kind and how many, never the value. The account-id check is not
   used on commit ids: it takes 5.6 % of this repository's own 1,607 for account ids.
 - **No row is lost in silence.** When the files of rows are behind a link or not in the root, `build` says how many,
-  names the first 20 and writes nothing. `--drop-absent` drops the rows whose file is gone, on purpose. Before this
-  package, `build` dropped an absent file's row without a word.
-- **A damaged manifest is never written over.** When the manifest is there but does not open, is not valid JSON, has
-  another schema, or its `files` is not a list of rows with a path, `build` stops, leaves it byte for byte as it was,
-  and says to restore it. Before, `build` took it for "none yet", and its rows, sources and dates were lost.
+  names the first 20 and writes nothing. `--drop-absent` drops the rows whose file is gone, on purpose, but none
+  when another row would be lost too. Before this package, `build` dropped an absent file's row without a word.
+- **A damaged manifest is never written over.** When the manifest is there but does not open, is not valid JSON, has a
+  name twice in one object, has another schema, its `files` is not a list of rows with a path, or its frontier,
+  git sources or `drive` is not an object, `build` stops, leaves it byte for byte as it was, and says to restore it.
+  Before, `build` took it for "none yet", and its rows, sources and dates were lost. The new list is also made
+  whole before the old one is opened for writing.
 - **The hint** in `scripts/session_open.py` no longer tells a reader to run `build`.
 - **The pages.** `docs/PRODUCTION_READINESS.md` opens with "Not cleared for real trades: #625 is open" and a note
   on what the validation phase contradicts. `docs/LAPTOP_SETUP.md` no longer says the Bloomberg files are in git,
@@ -52,10 +55,10 @@ listed name is a leak even without the bytes. The pages `docs/PRODUCTION_READINE
 ## Evidence
 
 - `python -m pytest tests/test_data_manifest_guard.py tests/test_data_manifest.py tests/test_session_open.py -q`:
-  952 passed. The guard's tests use made-up folders only.
+  1007 passed. The guard's tests use made-up folders only.
 - The committed manifest's 144 paths, with their `git_path` and the frontier, pass both locks, and its values pass
   their checks (a test holds it).
-- The guard was broken on purpose in 277 ways, one at a time, and the first two test files were run each time: 268
+- The guard was broken on purpose in 301 ways, one at a time, and the first two test files were run each time: 292
   made a test fail. The other 9 change nothing, because another rule covers the same names or dates; the broken and
   the whole guard gave the same answers on 278,698 made-up names and 81,475 made-up dates.
 
@@ -66,6 +69,11 @@ listed name is a leak even without the bytes. The pages `docs/PRODUCTION_READINE
   name. A person reads the new rows before a manifest is committed. A data file whose name only looks private is
   left out and counted. Price files of four tickers are the exception, by their exact names: those of KEY and KEYS
   pass in every listed folder, those of IBKR and FLEX only in `data_raw/ohlcv` and `data_raw/yfinance/options`.
+- Digits and the two-word names: "key2.txt", "my.keys2.txt", "api_key2.txt" and "realized_pl2026.csv" pass as
+  ordinary data. An account id passes when anything but one "-", "_", "." or space stands between its letter and its
+  digits. Whether to refuse these too is a choice to make before the first real `build`.
+- A `drive` value nested about a thousand levels deep ends in a traceback in place of one line. It shows no value
+  and writes nothing.
 - Three smaller points stay open. A file renamed only in capitals stops `build` on Windows. A dated IBKR file name
   passes in both per-ticker stores, though only one of them uses dates. Names such as "key_ratios.txt" and
   "env_notes.txt" are left out and counted, though they are not private.

@@ -27,8 +27,8 @@ listed name is a leak even without the bytes. The pages `docs/PRODUCTION_READINE
   by name. Then the names: inside those
   folders a path is refused when any part of it has an account word, an account id, a credential word or a key
   suffix. Capitals and separators split words, and a copy, a backup or a packed file is judged by its original's
-  name. Digits split words too, but not for the key words, "env" and the names of two words. Links and junctions
-  are never followed.
+  name. Digits split words too, but not for the key words, "env" and the names of two words. When they look for
+  files, `build` and `check --extra` never follow a link or a junction.
 - **What it says and refuses.** `build` counts what it left out by reason, never by name. It refuses to write a
   manifest that names a private path as a row, as a row's `git_path` or `git_source`, in the frontier or as the name
   of a git source, and every command refuses to use one. No command takes a root inside a folder named after an
@@ -42,9 +42,9 @@ listed name is a leak even without the bytes. The pages `docs/PRODUCTION_READINE
   when another row would be lost too. Before this package, `build` dropped an absent file's row without a word.
 - **A damaged manifest is never written over.** When the manifest is there but does not open, is not valid JSON, has a
   name twice in one object, has another schema, its `files` is not a list of rows with a path, or its frontier,
-  git sources or `drive` is not an object, `build` stops, leaves it byte for byte as it was, and says to restore it.
-  Before, `build` took it for "none yet", and its rows, sources and dates were lost. The new list is also made
-  whole before the old one is opened for writing.
+  git sources or `drive` is not an object (an empty value, 0, false or null counts as absent), `build` stops,
+  leaves it byte for byte as it was, and says to restore it. Before, `build` took it for "none yet", and its
+  rows, sources and dates were lost. The new list is also made whole before the old one is opened for writing.
 - **The hint** in `scripts/session_open.py` no longer tells a reader to run `build`.
 - **The pages.** `docs/PRODUCTION_READINESS.md` opens with "Not cleared for real trades: #625 is open" and a note
   on what the validation phase contradicts. `docs/LAPTOP_SETUP.md` no longer says the Bloomberg files are in git,

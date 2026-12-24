@@ -68,7 +68,8 @@ locks, the first one first:
    backup or a packed file is judged by the name of its original. Digits
    separate words too, but not for the key words, "env" and the names of two
    words: "auth2.txt" is refused, "key2.txt", "env2.txt", "api_key2.txt" and
-   "realized_pl2026.csv" are not. Links and junctions are never followed.
+   "realized_pl2026.csv" are not. When they look for files, ``build`` and
+   ``check --extra`` never follow a link or a junction.
 
 ``build`` and ``--extra`` say how many paths were left out, by reason, never
 their names. ``build`` refuses to write a manifest, and every command to use one, that
@@ -90,16 +91,17 @@ not in the root, it says how many, names the first 20 of these rows and writes n
 ``--drop-absent`` drops the rows whose file is not in the root, on purpose, but none when
 another row would be lost too. A manifest that is there but cannot be read (it does not
 open, is not valid JSON, has a name twice in one object, has another schema, its "files" is
-not a list of rows with a path, or its frontier, git sources or ``drive`` is not an object)
-also stops ``build``, and no option goes around that: restore it, because without it the
-rows, sources and dates it held are lost.
+not a list of rows with a path, or its frontier, git sources or ``drive`` is not an object —
+an empty value, 0, false or null counts as absent) also stops ``build``, and no option goes
+around that: restore it, because without it the rows, sources and dates it held are lost.
 
 What the guard cannot see: it knows the usual private names, not every one. A private
 file it does not know ("bankholdings.csv", "stuff.csv") inside a listed folder becomes a
 row; so does a hard link to a private file under an ordinary name. An account id is known
-when its letter and digits stand together or have one "-", "_", "." or space between them,
-not in any other spelling. That is why the list comes first, and why a person reads the
-new rows before a manifest is committed. A data
+in its usual spellings, not in every one. For example, it may pass with a separator and
+only six digits, with a colon, a slash or two spaces after its letter, with its digits in
+groups, or with a separator and digits that make a date ("F_20260102"). That is why the
+list comes first, and why a person reads the new rows before a manifest is committed. A data
 file whose name only looks private is left out and counted. Price files of four tickers
 are the exception, by their exact names (".csv", ".csv.gz" or ".parquet"): "KEY.csv" and
 "KEYS.csv" pass in every listed folder, "IBKR.csv" and "FLEX.csv" only directly in the two

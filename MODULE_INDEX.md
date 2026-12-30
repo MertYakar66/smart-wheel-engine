@@ -155,10 +155,9 @@ sanctioned.
 
 Two flavours: data pullers (`pull_*.py`) and diagnostics
 (`diagnose_*.py`, `feature_smoke_test.py`, `*_health_check.py`,
-`probe_theta_capabilities.py`). Plus Bloomberg Excel extractor assets
-(`bloomberg_*.bas`, `bloomberg_*.vba`, `*_formulas.txt`,
-`bloomberg_bql_pulls.md`) that drive the Bloomberg Terminal Excel
-export workflow.
+`probe_theta_capabilities.py`). Plus `bloomberg_bql_pulls.md`, the query
+notes for the Bloomberg Terminal. The older Excel export files were
+removed on 2026-12-30 (`archive/README.md`).
 
 Key scripts:
 

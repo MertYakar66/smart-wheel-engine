@@ -7,7 +7,8 @@ reference was verified against **`origin/main` @ `21e489d`** (2026-06-23, post #
 and adversarially re-checked. This doc changes no engine code._
 
 **Read with:** `docs/WIRING_CAMPAIGN.md` Phase 2 (heading "Phase 2 — Wire the skew surface
-(the prize)" — surface row + honest limits; line numbers drift, grep that heading), `docs/PHASE1_E_TRIO_EXECUTION_SPEC.md` (#378 must precede this), `docs/DATA_TEST_AUDIT_2026-06-09.md`
+(the prize)" — surface row + honest limits; line numbers drift, grep that heading), Phase 1's fix #378
+(it had to precede this; landed 2026-06-27, `8c9499f`), `docs/DATA_TEST_AUDIT_2026-06-09.md`
 (C4 / W28 — the `edge_vs_fair`-stays-0 fact), `CLAUDE.md` §2/§3, `data/broad_pull_loaders.py`
 (the dormant surface loader this wires).
 
@@ -30,7 +31,7 @@ and adversarially re-checked. This doc changes no engine code._
   rule near the top; line numbers drift).
 - **⚠️ `#378` (IV-staleness gate) must land first.** Phase 2 makes the served IV load-bearing
   for the BSM fair value; `#378` guards the IV↔spot staleness gap before the surface IV is
-  consumed (`PHASE1_E_TRIO_EXECUTION_SPEC.md` §3 + `WIRING_CAMPAIGN.md` §0A note).
+  consumed (`WIRING_CAMPAIGN.md` §0A note). It landed on 2026-06-27 (`8c9499f`).
 - **🔒 The lane-claim CI gate is SILENT here.** `DECISION_LAYER_FILES` is the trio only —
   `engine/ev_engine.py` · `engine/wheel_runner.py` · `engine/candidate_dossier.py`
   (`scripts/check_lane_claim.py:80-83`). `option_pricer.py` / `skew_dynamics.py` /
@@ -252,7 +253,7 @@ The `100%MNY` column is **three potential ATM sources** that must agree:
 asserting equality at the 30d tenor), or the engine carries two divergent ATM IVs. And per the
 standing rule, **`#378` (IV-staleness gate) lands before this consume** — the surface frontier
 (06-17) leads the legacy ATM-IV monolith, so an ungated stale IV would silently feed the new
-fair value. (`PHASE1_E_TRIO_EXECUTION_SPEC.md` §3; `WIRING_CAMPAIGN.md` — the "#378
+fair value. (`WIRING_CAMPAIGN.md` — the "#378
 before 0A" note; line numbers drift.)
 
 ---
@@ -301,7 +302,8 @@ operator-merge, no auto-update. (`docs/NEXT_DATA_SESSION_RUNBOOK.md` Phase 3/4 +
 ## 7. Cross-references
 
 - `docs/WIRING_CAMPAIGN.md` — Phase 2 (the surface row + honest limits) + Phase R coupling.
-- `docs/PHASE1_E_TRIO_EXECUTION_SPEC.md` — the (E) trio; **`#378` precedes this**.
+- Phase 1, the (E) trio (#372, #369, #378): landed in June 2026. **`#378` precedes this**. Its plan was
+  removed on 2026-12-30 (`archive/README.md` says how to read it).
 - `docs/DATA_TEST_AUDIT_2026-06-09.md` — C4 / W28 (`edge_vs_fair` stays 0; no VRP revival).
 - `data/broad_pull_loaders.py` — the dormant `BroadPullLoader.series("iv_surface", …)` this wires.
 - `CLAUDE.md` §2/§3 + the `EnginePhaseReviewer` R1–R11 rules.

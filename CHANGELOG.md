@@ -14,6 +14,13 @@ Format: `Added` / `Changed` / `Fixed` / `Deprecated` / `Docs` /
 
 ---
 
+## 2026-12-30 — 169 unused files removed (desktop)
+
+**Removed** — 118 finished documents and test outputs under `docs/`, 14 old `scripts/`, 12 one-time or replaced
+`staging/` files, 4 dashboard parts no screen used, and 21 `archive/` files no current file named. No program,
+test, CI step or live plan uses them. No Python file that stays was changed: `engine/`, `data/` and `tests/` are as they
+were. `archive/README.md` lists the groups and says how to read a removed file from git.
+
 ## 2026-12-23 — clean-up package 1: safety (desktop)
 
 **Added** — `scripts/data_manifest.py`: a guard for the data manifest (D40 point 19). `build` looks only into the

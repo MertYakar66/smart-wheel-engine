@@ -635,6 +635,22 @@ def test_a_rebuild_never_loses_a_row_in_silence(tmp_path, capsys):
     assert _paths(out) == set(_PUBLIC) - {gone}
 
 
+def test_drop_absent_drops_only_the_dates_of_the_files_it_drops(tmp_path, capsys):
+    """Session-open reads the dates: one must not outlive its file, and no other may go with it."""
+    root = _root(tmp_path, private=False)
+    (_, gone), (kept_name, kept), *_ = dm.FRONTIER_FILES
+    _write(root, dict.fromkeys((gone, kept), b"date,ticker,x\n2026-01-02,AAPL,1\n"))
+    out = tmp_path / "m.json"
+    assert _build(root, out) == 0
+    assert len(json.loads(out.read_text(encoding="utf-8"))["frontier"]) == 2
+    (root / gone).unlink()
+    capsys.readouterr()
+    assert _build(root, out, "--drop-absent") == 0
+    assert "dropped 1 frontier date(s)" in capsys.readouterr().out
+    frontier = json.loads(out.read_text(encoding="utf-8"))["frontier"]
+    assert frontier == {kept_name: {"path": kept, "last_date": "2026-01-02"}}
+
+
 def test_the_first_twenty_lost_rows_are_named(tmp_path, capsys):
     root = _root(tmp_path, private=False)
     ticks = [f"data_raw/bloomberg/ticks/T{n:02d}.csv" for n in range(23)]
@@ -843,6 +859,15 @@ _DAMAGED = {
     "a row without a path": _list_bytes(files=[{"path": "data/bloomberg/x.csv"}, {"size": 1}]),
     "a path that is null": _list_bytes(files=[{"path": None}]),
     "a path that is empty": _list_bytes(files=[{"path": ""}]),
+    # a rebuild would keep the last of two rows for one file, and lose the first one's git source
+    "a row twice": _list_bytes(files=[{"path": "data/bloomberg/x.csv"}] * 2),
+    "two rows for one file": _list_bytes(
+        files=[
+            {"path": "data/bloomberg/x.csv", "git_source": "a" * 40},
+            {"path": "data/bloomberg/y.csv"},
+            {"path": "data/bloomberg/x.csv"},
+        ]
+    ),
     # Python's reader keeps the last of two parts with one name: the first part's rows would be
     # lost, and an account id in it never seen
     "two lists of rows": b'{"files": [{"path": "data/bloomberg/y.csv"}], ' + _list_bytes()[1:],

@@ -194,8 +194,8 @@ names the files of its rows that a refresh changed. `build` keeps a row
 for every path of the list it writes over; with a new `--out` it starts from
 nothing. When files of rows are behind a link, left out or not in the root,
 it says how many, names the first 20 and writes nothing. `--drop-absent` drops the absent ones on
-purpose, but none when another row would be lost too. When the manifest is there but cannot be read, `build` stops and
-changes nothing: restore the file, do not delete it. Every command of the
+purpose, with their frontier dates, but none when another row would be lost too. When the manifest is there but
+cannot be read, or lists a file twice, `build` stops and changes nothing: restore the file, do not delete it. Every command of the
 script refuses a manifest with an account id among its Drive or frontier
 values, a frontier date that is not a real YYYY-MM-DD, or a git source that
 is not a 40-character commit id. A person reads the new rows before the

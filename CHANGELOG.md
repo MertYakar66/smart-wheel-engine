@@ -28,7 +28,8 @@ folders of a named list and refuses the account and credential names it knows in
 refuses a manifest that names such a path in its rows, frontier or git sources, holds an account id among its Drive
 or frontier values, or has a frontier date that is not a real one or a git source that is not a 40-character commit
 id. A rebuild refuses to lose a row
-(`--drop-absent` is the way to drop one on purpose) and to write over a manifest it cannot read. Its tests are
+(`--drop-absent` is the way to drop one on purpose, and its date with it) and to write over a manifest it cannot
+read or that lists a file twice. Its tests are
 `tests/test_data_manifest_guard.py`. It does not authorize a `build`.
 
 **Fixed** — `docs/PRODUCTION_READINESS.md` opens with "Not cleared for real trades: #625 is open" and names what

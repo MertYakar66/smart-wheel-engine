@@ -611,6 +611,8 @@ def _read_manifest(path: Path) -> tuple[dict, str]:
         isinstance(r, dict) and isinstance(r.get("path"), str) and r["path"] for r in rows
     ):
         return {}, 'has no "files" list of rows with a path'
+    if len({r["path"] for r in rows}) < len(rows):  # a rebuild would keep one and lose the rest
+        return {}, "lists a file twice"
     for part in VALUE_PARTS:
         if not isinstance(m.get(part) or {}, dict):
             return {}, f'has a "{part}" that is not an object'
@@ -759,7 +761,9 @@ def cmd_build(args: argparse.Namespace) -> int:
             why = "not in the root" if rel in absent else "there, but behind a link or left out"
             print(f"  LOST       {rel} ({why})", file=sys.stderr)
         return 2
-    frontier = dict(previous.get("frontier") or {})  # kept when a dated file is absent
+    dated = previous.get("frontier") or {}
+    # a date goes with the file it was read from
+    frontier = {name: f for name, f in dated.items() if f.get("path") not in lost}
     for name, rel in FRONTIER_FILES:
         p = root / rel
         if private_reason(rel) or _through_link(root, rel):
@@ -798,6 +802,9 @@ def cmd_build(args: argparse.Namespace) -> int:
     print(_guard_line(left_out))
     if lost:
         print(f"dropped {len(lost)} row(s) whose file is not in the root (--drop-absent)")
+    undated = set(dated) - set(frontier)
+    if undated:
+        print(f"dropped {len(undated)} frontier date(s) with them")
     print(f"wrote {out}: {len(files)} files, {sum(f['size'] for f in files) / 1e6:.1f} MB")
     for name, f in frontier.items():
         print(f"frontier {name}: {f['last_date']} ({f['path']})")

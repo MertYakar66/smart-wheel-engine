@@ -40,11 +40,11 @@ listed name is a leak even without the bytes. The pages `docs/PRODUCTION_READINE
   used on commit ids: it takes 5.6 % of this repository's own 1,607 for account ids.
 - **No row is lost in silence.** When files of rows in the list it writes over are behind a link, left out or not
   in the root, `build` says how many, names the first 20 and writes nothing. `--drop-absent` drops the rows whose
-  file is gone, on purpose, but none when another row would be lost too. Before this package, `build` dropped an
-  absent file's row without a word. With a new `--out` there is no old list, and `build` starts from nothing.
+  file is gone, on purpose, and their dates in the frontier, but none when another row would be lost too. Before
+  this package, `build` dropped an absent file's row without a word. With a new `--out` there is no old list, and `build` starts from nothing.
 - **A damaged manifest is never written over.** When the manifest is there but does not open, is not valid JSON, has a
-  name twice in one object, has another schema, its `files` is not a list of rows with a path, or its frontier,
-  git sources or `drive` is not an object (an empty value, 0, false or null counts as absent), `build` stops,
+  name twice in one object, has another schema, its `files` is not a list of rows with a path or lists a file
+  twice, or its frontier, git sources or `drive` is not an object (an empty value, 0, false or null counts as absent), `build` stops,
   leaves it byte for byte as it was, and says to restore it. Before, `build` took it for "none yet", and its
   rows, sources and dates were lost. The new list is also made whole before the old one is opened for writing.
 - **The hint** in `scripts/session_open.py` no longer tells a reader to run `build`.
@@ -57,10 +57,13 @@ listed name is a leak even without the bytes. The pages `docs/PRODUCTION_READINE
 ## Evidence
 
 - `python -m pytest tests/test_data_manifest_guard.py tests/test_data_manifest.py tests/test_session_open.py -q`:
-  1007 passed. The guard's tests use made-up folders only.
+  1018 passed. The guard's tests use made-up folders only.
+- Two faults that Codex named on #630 are repaired: a file dropped on purpose left its date behind, and a file listed
+  twice lost a row in a rebuild. Their tests failed before the repair. One older test expected the date to stay;
+  it now expects it to go.
 - The committed manifest's 144 paths, with their `git_path` and the frontier, pass both locks, and its values pass
   their checks (a test holds it).
-- The guard was broken on purpose in 301 ways, one at a time, and the first two test files were run each time: 292
+- Before those two repairs, the guard was broken on purpose in 301 ways, one at a time, and the first two test files were run each time: 292
   made a test fail. The other 9 change nothing, because another rule covers the same names or dates; the broken and
   the whole guard gave the same answers on 278,698 made-up names and 81,475 made-up dates.
 
@@ -79,8 +82,8 @@ listed name is a leak even without the bytes. The pages `docs/PRODUCTION_READINE
   and writes nothing.
 - Smaller points stay open. A file renamed only in capitals stops `build` on Windows. A dated IBKR file name
   passes in both per-ticker stores, though only one of them uses dates. Names such as "key_ratios.txt" and
-  "env_notes.txt" are left out and counted, though they are not private. Two rows for one path become one without a
-  word. `materialize` writes a missing file behind a linked folder too. `build` accepts `--manifest` and does not use it.
+  "env_notes.txt" are left out and counted, though they are not private. `materialize` writes a
+  missing file behind a linked folder too. `build` accepts `--manifest` and does not use it.
 - `scripts/session_open.py` reads the manifest's frontier without these checks.
 - Words that market data also uses stay public on purpose: "holding", "transactions", "margin", "session",
   "statement", "trades", "orders" and a bare "1099".

@@ -21,7 +21,6 @@ here. Each test asserts only R11's note, never a verdict the change might choose
 
 from __future__ import annotations
 
-import re
 from datetime import datetime
 from pathlib import Path
 
@@ -31,6 +30,10 @@ from engine.candidate_dossier import CandidateDossier, EnginePhaseReviewer
 from engine.chart_context import ChartContext
 
 REVIEWER = EnginePhaseReviewer()
+
+# The start of the note the agreed rule must write. No such note exists yet: whoever builds
+# the rule uses these words or changes them here.
+NO_INDEX_NOTE = "R11: no volatility index"
 
 
 def _dossier(vix_level, prob_profit=0.95):
@@ -78,10 +81,11 @@ def test_r11_fires_on_an_elevated_index_in_points():
 @pytest.mark.parametrize("level", [None, float("nan")], ids=["none", "nan"])
 def test_r11_says_so_when_no_index_is_stored(level):
     _verdict, _reason, notes = REVIEWER.review(_dossier(level))
-    r11 = [n.lower() for n in notes if "R11" in n]
-    assert any(re.search(r"not stored|missing|not available|unavailable", n) for n in r11), (
-        f"R11 does not say that the index is missing: {notes}"
-    )
+    r11 = [n for n in notes if n.startswith("R11")]
+    assert r11, f"R11 skipped in silence: {notes}"
+    if not all(n.startswith(NO_INDEX_NOTE) for n in r11):
+        # a plain failure, not the expected one: R11 speaks, but about something else
+        pytest.fail(f"R11 does not say that the index is missing: {r11}")
 
 
 @pytest.mark.xfail(

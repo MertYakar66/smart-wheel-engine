@@ -43,7 +43,7 @@ there. One file broke on Windows because it wrote its fixtures in the PC's own t
   expected refusal counts only by its exact gate name (`stale_iv`, `risk_free_rate`) or by the engine's own drop for a
   missing implied volatility. A list of words can always be met by another sentence. Refused by anything else is a
   plain failure, not an expected one; a control test holds that. The two gate names are proposals: no such gate
-  exists yet.
+  exists yet. R11's note on a missing index counts only by its exact start, `R11: no volatility index`, a proposal too.
 
 ## Evidence
 

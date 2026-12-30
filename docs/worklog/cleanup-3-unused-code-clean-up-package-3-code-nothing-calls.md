@@ -43,13 +43,9 @@ such as `check_freshness` suggests a check that never runs.
 
 ## Unresolved / handoff
 
-- **Three safety checks exist that nothing in the engine calls. Whether they should be called is the Operator's
-  question.** `check_freshness`, removed here, was the only check in `data/quality.py` of a data date against the
+- `check_freshness`, removed here, was the only check in `data/quality.py` of a data date against the
   clock. `check_stale_quotes` in the same file stays; one test calls it. `RiskManager.check_limits`
   (`engine/risk_manager.py`) stays; its tests and one smoke script call it, and its removed parameter
   `proposed_trade` suggested a check before a trade that the body never made.
-- Loaded or written, but never read since this package: `_macro_df` and `_vix_term_df` in
-  `data/consolidated_loader.py`, and the lineage file `FeatureStore.save_lineage` writes. They were left, because
-  taking them out changes what is read from or written to disk.
 - A private script outside this repository that imports one of these names would break. None was searched.
 - The three core files (`ev_engine`, `wheel_runner`, `candidate_dossier`) were left alone.

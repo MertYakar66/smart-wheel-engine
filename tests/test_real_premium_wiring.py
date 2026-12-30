@@ -353,7 +353,8 @@ class TestPutsRankerRealPremium:
             e = pd.Timestamp(exp)
             dte = (e - pd.Timestamp(self.AS_OF)).days
             for k in range(int(spot * 0.70), int(spot * 1.05)):
-                for right in ("put", "call"):
+                # Put 10.0 everywhere; the call follows, so that the day fits the stock price.
+                for right, mid in (("put", 10.0), ("call", 10.0 + spot - k)):
                     rows.append(
                         {
                             "date": pd.Timestamp(self.AS_OF),
@@ -361,10 +362,10 @@ class TestPutsRankerRealPremium:
                             "dte": dte,
                             "strike": float(k),
                             "right": right,
-                            "bid": 9.9,
-                            "ask": 10.1,
-                            "mid": 10.0,
-                            "close": 10.0,
+                            "bid": mid - 0.1,
+                            "ask": mid + 0.1,
+                            "mid": mid,
+                            "close": mid,
                             "volume": 50,
                             "open_interest": 500,
                         }
@@ -428,7 +429,8 @@ class TestRankerQuoteSpotCoherenceE2E:
         for exp in expirations:
             e = pd.Timestamp(exp)
             for k in range(int(spot * 0.70), int(spot * 1.05)):
-                for right in ("put", "call"):
+                # Put 10.0 everywhere; the call follows, so that the day fits the stock price.
+                for right, mid in (("put", 10.0), ("call", 10.0 + spot - k)):
                     rows.append(
                         {
                             "date": qd,
@@ -436,10 +438,10 @@ class TestRankerQuoteSpotCoherenceE2E:
                             "dte": (e - qd).days,
                             "strike": float(k),
                             "right": right,
-                            "bid": 9.9,
-                            "ask": 10.1,
-                            "mid": 10.0,
-                            "close": 10.0,
+                            "bid": mid - 0.1,
+                            "ask": mid + 0.1,
+                            "mid": mid,
+                            "close": mid,
                             "volume": 50,
                             "open_interest": 500,
                         }

@@ -229,6 +229,8 @@ class MarketDataConnector:
         # (CI, fresh clones). Cached per ticker for the connector's lifetime.
         self._option_premium_dir = paths.option_premium_dir()
         self._option_premium_cache: dict[str, pd.DataFrame] = {}
+        # The call/put pairs of one (ticker, day) nearest the money; see option_quote_scale.
+        self._quote_scale_cache: dict[tuple[str, pd.Timestamp], pd.DataFrame] = {}
 
     # ------------------------------------------------------------------
     # Internal helpers
@@ -1158,8 +1160,13 @@ class MarketDataConnector:
         carry ~10x-off strikes vs the engine's spot, so the ranker's solved
         strike never matches a listed one (silent fallback) — or worse, matches a
         wrong one. Divide strike/bid/ask/mid/close by the cumulative forward
-        ``Stock Split`` factor (``get_corporate_actions`` ratios). Degrades to
-        unchanged when there is no split data or no split affects the window.
+        split factor (``get_corporate_actions`` ratios). A split comes under two
+        names: a "Stock Split" gives the new shares per old one (NVDA 2024: 10), a
+        "Stock Dividend" gives the shares ADDED to each old one (NVDA 2021: 3,
+        CSX 2021: 2), so its factor is one more. Spin-offs rescale the OHLCV too,
+        but the file holds no price factor for them: those quotes stay as they are,
+        and ``option_quote_scale`` finds them. Degrades to unchanged when there is
+        no split data or no split affects the window.
         Mutates the freshly-read (uncached) frame in place — safe, pre-cache.
         """
         if df.empty or "date" not in df.columns:
@@ -1170,11 +1177,13 @@ class MarketDataConnector:
             return df
         if ca.empty or "action_type" not in ca.columns or "effective_date" not in ca.columns:
             return df
-        sp = ca[ca["action_type"].astype(str).str.strip() == "Stock Split"]
+        kind = ca["action_type"].astype(str).str.strip()
+        sp = ca[kind.isin(["Stock Split", "Stock Dividend"])]
         if sp.empty or "ratio" not in sp.columns:
             return df
         ratios = pd.to_numeric(sp["ratio"], errors="coerce")
         keep = ratios.notna() & (ratios > 0)
+        ratios = ratios + (kind.loc[sp.index] == "Stock Dividend")
         if not keep.any():
             return df
         factor = _cumulative_split_factor(
@@ -1277,6 +1286,43 @@ class MarketDataConnector:
             return None
         row = side.loc[idx]
         return {c: row[c] for c in OPTION_PREMIUM_COLUMNS if c in side.columns}
+
+    def option_quote_scale(
+        self, ticker: str, date: str | pd.Timestamp, spot: float
+    ) -> tuple[float, float] | None:
+        """The stock price one day's stored quotes show, and its distance from *spot*.
+
+        A call and a put with one strike and expiration tie the stock price down:
+        ``strike + call - put``. Interest and dividends move it by about half a
+        percent over the 7 to 45 days used here. It is read at the five strikes of
+        each expiration where call and put are closest. One strike is not enough:
+        where the two are EQUAL, a wrong unit of both (cents for dollars) cancels out.
+
+        Returns ``(price shown, distance)``, the distance as a share of *spot*, each
+        the median over the expirations; ``None`` when the day holds no pair to
+        compare. A large distance means that the quotes and *spot* are on different
+        scales: a split or spin-off applied to one of them only, another company's
+        quotes, or a wrong unit.
+        """
+        if not np.isfinite(spot) or spot <= 0:
+            return None
+        key = (normalize_ticker(ticker), pd.Timestamp(date).normalize())
+        if key not in self._quote_scale_cache:
+            df = self._load_option_premium(ticker)
+            on = ["expiration", "strike"]
+            near = df[(df["date"] == key[1]) & df["dte"].between(7, 45)]
+            sides = [near.loc[near["right"] == r, on + ["mid"]] for r in ("call", "put")]
+            pairs = sides[0].merge(sides[1], on=on, suffixes=("_call", "_put")).dropna()
+            pairs["shown"] = pairs["strike"] + pairs["mid_call"] - pairs["mid_put"]
+            pairs["gap"] = (pairs["mid_call"] - pairs["mid_put"]).abs()
+            closest = pairs.sort_values(["expiration", "gap"], kind="stable")
+            self._quote_scale_cache[key] = closest.groupby("expiration").head(5)
+        pairs = self._quote_scale_cache[key]
+        if pairs.empty:
+            return None
+        far = (pairs["shown"] / spot - 1.0).abs()
+        by_expiration = pairs.assign(far=far).groupby("expiration")[["shown", "far"]].median()
+        return float(by_expiration["shown"].median()), float(by_expiration["far"].median())
 
     def list_option_expirations(
         self,

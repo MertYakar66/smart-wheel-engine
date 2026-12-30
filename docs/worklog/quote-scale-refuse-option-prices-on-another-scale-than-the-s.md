@@ -1,0 +1,83 @@
+---
+id: quote-scale
+title: Refuse option prices on another scale than the stock price
+kind: fix
+status: in-flight
+terminal: desktop
+pr:
+decisions: [D31]
+date: 2026-12-30
+headline: a stored option price is refused in all three rankings when its day's quotes show a stock price more than 3% off; the calculated price is used and marked, and the old quotes of NVDA and CSX are rescaled for their splits
+surface: [engine/wheel_runner.py, engine/data_connector.py]
+---
+
+## Goal
+No ranking may rest on a stored option price that does not fit the stock price. HON on 2026-03-16 ranked with
++$21,787 for one covered call.
+
+The stock prices are adjusted for every split, stock dividend and spin-off. The stored option quotes are raw, and the
+engine adjusted them only for rows named "Stock Split". On 15,987 of 293,632 stock-days (5.4%) the two did not fit.
+
+## What we tried
+- **One strike per expiry** for the comparison. A list whose premiums are in cents escaped on 0.9% of the days: where
+  call and put are equal, a wrong unit of both cancels out. Five strikes find it on every day.
+- **Catching errors inside the check.** Dropped: a silent failure would switch the protection off.
+
+## What worked
+- `MarketDataConnector.option_quote_scale` reads the stock price from the quotes: strike + call - put, at the five
+  strikes nearest the money of each expiry of 7 to 45 days.
+- `wheel_runner._usable_real_premium` refuses a stored price more than 3% off. All three rankings use it, keep the
+  calculated price, and say so: `premium_source`, `premium_check` (`ok`, `refused_scale`, `not_checked`, `none`) and
+  `attrs["quote_refusals"]`. A strangle has one of each per leg.
+- A "Stock Dividend" counts as a split with the factor 1 + ratio. In the stored period this touches NVDA (4, 2021-07-20)
+  and CSX (3, 2021-06-29) only. Their old quotes now fit on all 2,126 days.
+
+## What didn't
+- **Spin-offs are not repaired.** The file of corporate actions holds no price factor for them, and none is guessed.
+  The refusal does the work. The factor below is what the quotes show, not a source:
+
+  | Stock | Event the engine leaves out | Quotes are too large by |
+  | --- | --- | --- |
+  | GE | spin-offs 2019-02-26, 2023-01-04, 2024-04-02 | 1.26 to 1.67 |
+  | HON | spin-offs 2025-10-30 and 2026-06-29 | 2.13, then 2.0 |
+  | EXC | spin-off 2022-02-02 | 1.40 |
+  | WDC | spin-off 2025-02-24 | 1.33 |
+  | T | spin-off 2022-04-11 | 1.33 |
+  | FDX | spin-off 2026-06-01 | 1.24 |
+  | MMM | spin-off 2024-04-01 | 1.20 |
+  | DHR | spin-off 2023-10-02 | 1.13 |
+  | CMCSA | spin-off 2026-01-05 | 1.07 |
+  | PFE | spin-off 2020-11-17 | 1.06 |
+  | MRK | spin-off 2021-06-03 | 1.05 |
+  | IBM | spin-off 2021-11-04 | 1.05 |
+
+  Proposal: take each factor from a source that gives both the raw and the adjusted close of the day before the event.
+- META's quotes before 2022 are another company's. The refusal stops them; they are not removed.
+- **The limit refuses a few sound prices.** 52 lone stock-days over 3% are most likely real, 20 of them in March 2020
+  (0.8% of that month's days). 79 more, in runs of HOOD, SMCI, SPGI and PGR, may be real too. Such a candidate is ranked
+  on its calculated price, clearly marked.
+
+## How we fixed it
+See "What worked". Refuse-only: no candidate gains a price it did not have, and every one still goes through
+`EVEngine.evaluate`.
+
+## Evidence
+- `tests/test_option_quote_scale.py`: 56 tests, no data needed. 45 of them fail on the old engine.
+- Seven past days, 154 stocks, old engine against new: in the ten best covered calls a wrong price held 60 of 70 places,
+  now none. Best EV on 2024-05-15: $20,529 before, $246 after; on 2026-03-16: $21,765 before, $766 after. The ten best
+  puts are unchanged on every day. All 337 rows whose EV changed are on stock-days a separate count had marked.
+- AAPL, MSFT and GOOGL: none of 270 rows refused; largest distance on any day 2.65%.
+- Today's ranking, 3,206 rows: every old value is the same.
+
+## Do not rely on these saved results
+They priced covered calls with stored quotes, before this repair:
+- `docs/verification_artifacts/trader500k/W05_rail` and `W09_rail`;
+- what `docs/TRADER_500K_RELIABILITY_2026-07.md` says about these two, section 4 above all.
+
+No saved result with strangles on stored quotes was found. The files record the price source for puts only, so how many of
+their calls were wrong is not known.
+
+## Unresolved / handoff
+- The factors for the twelve spin-off stocks.
+- `tests/test_option_premium_accessor.py::test_distill_real_aapl_partition` fails with the real data root, on `main` too:
+  it looks for an AAPL folder of 2023 that is not at that place.

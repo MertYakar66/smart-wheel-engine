@@ -364,6 +364,75 @@ def _resolve_real_premium(
     return q
 
 
+# A stored quote is refused when its day's quotes show a stock price further than this
+# from the ranker's spot. Of 293,632 held stock-days (2018-2026) 94% lie within 1.5%; of
+# the 15,987 over 3%, all but 52 lie in longer runs, as a wrong scale gives.
+_QUOTE_SCALE_TOLERANCE = 0.03
+
+
+def _usable_real_premium(
+    conn,
+    ticker: str,
+    target_expiry,
+    strike: float,
+    right: str,
+    as_of: str | None,
+    *,
+    spot: float,
+    spot_date,
+    dte_target: int,
+    refusals: list[dict],
+) -> tuple[dict | None, str]:
+    """The stored quote a ranker may use, and what the check of its scale said.
+
+    :func:`_resolve_real_premium` picks the quote; this refuses it when the day's quotes
+    and *spot* are on different scales (``conn.option_quote_scale``). A split or spin-off
+    applied to only one of the two turns a cheap call into a dear one: HON on 2026-03-16
+    ranked with +$21,787 for one contract. Refuse-only: the caller then keeps its
+    synthetic-BSM premium, as when there is no quote. The second value, ``premium_check``:
+
+    - ``"none"``: there is no stored quote for this contract;
+    - ``"ok"``: the scales agree;
+    - ``"not_checked"``: the quote is used, but there was nothing to compare;
+    - ``"refused_scale"``: refused, and one entry is added to *refusals*.
+    """
+    q = _resolve_real_premium(
+        conn,
+        ticker,
+        target_expiry,
+        strike,
+        right,
+        as_of,
+        spot_date=spot_date,
+        dte_target=dte_target,
+    )
+    if q is None:
+        return None, "none"
+    # Only a connector without the check goes unchecked. An error inside the check is not
+    # caught: hiding it would switch the protection off without a word.
+    check = getattr(conn, "option_quote_scale", None)
+    scale = check(ticker, q["date"], spot) if check is not None else None
+    if scale is None:
+        return q, "not_checked"
+    shown, distance = scale
+    if distance <= _QUOTE_SCALE_TOLERANCE + 1e-9:  # exactly 3% is not refused by rounding
+        return q, "ok"
+    refusals.append(
+        {
+            "ticker": ticker,
+            "right": right,
+            "strike": float(strike),
+            "dte": int(dte_target),
+            "date": pd.Timestamp(q["date"]).date().isoformat(),
+            "refused_premium": float(q["mid"]),
+            "options_show": round(shown, 2),
+            "spot": round(float(spot), 2),
+            "distance": round(distance, 4),
+        }
+    )
+    return None, "refused_scale"
+
+
 def _register_corp_action_events(
     event_gate,
     conn,
@@ -661,6 +730,8 @@ _CC_RANK_DIAGNOSTIC_COLUMNS = [
     "skew_pnl",
     "expected_dividend",
     "regime_multiplier",
+    "premium_source",
+    "premium_check",
 ]
 
 # ----------------------------------------------------------------------
@@ -720,11 +791,18 @@ _STRANGLE_RANK_DIAGNOSTIC_COLUMNS = [
     "call_edge_vs_fair",
     "total_transaction_cost",
     "timing_phase",
+    "put_premium_source",
+    "call_premium_source",
+    "put_premium_check",
+    "call_premium_check",
 ]
 
 
 def _attach_drops_summary(
-    frame: pd.DataFrame, drops: list[dict], staleness: dict | None = None
+    frame: pd.DataFrame,
+    drops: list[dict],
+    staleness: dict | None = None,
+    quote_refusals: list[dict] | None = None,
 ) -> pd.DataFrame:
     """Attach the drops list AND a trader-facing roll-up summary to a
     ranker output frame.
@@ -766,6 +844,10 @@ def _attach_drops_summary(
     }
     if staleness is not None:
         frame.attrs["staleness"] = staleness
+    # Stored quotes refused for their scale (_usable_real_premium). Not drops: these
+    # candidates went on with their calculated premium.
+    if quote_refusals is not None:
+        frame.attrs["quote_refusals"] = quote_refusals
     return frame
 
 
@@ -1456,6 +1538,7 @@ class WheelRunner:
         # ``.attrs["drops"]``. Pure observability -- it captures what was
         # already being discarded; see CLAUDE.md section 2.
         drops: list[dict] = []
+        quote_refusals: list[dict] = []
         T = max(dte_target, 1) / 365.0
 
         # M3 staleness gate: resolve the staleness reference once before the
@@ -1496,7 +1579,9 @@ class WheelRunner:
                     ),
                 }
             )
-            return _attach_drops_summary(pd.DataFrame(), drops, staleness=staleness_info)
+            return _attach_drops_summary(
+                pd.DataFrame(), drops, staleness=staleness_info, quote_refusals=quote_refusals
+            )
 
         for ticker in tickers:
             try:
@@ -1906,15 +1991,17 @@ class WheelRunner:
             # path unchanged (byte-identical). The accepted listed strike is
             # within 3% of ``strike`` (a small bounded residual; ``strike`` and
             # ``dte_target`` themselves are unchanged).
-            _real_q = _resolve_real_premium(
+            _real_q, premium_check = _usable_real_premium(
                 conn,
                 ticker,
                 trade_start_d + timedelta(days=dte_target),
                 strike,
                 "put",
                 as_of,
+                spot=spot,
                 spot_date=spot_bar_date,
                 dte_target=int(dte_target),
+                refusals=quote_refusals,
             )
             if _real_q is not None:
                 premium = float(_real_q["mid"])
@@ -2516,6 +2603,9 @@ class WheelRunner:
                         # `edge_vs_fair` is structurally zero (the engine prices
                         # `fair` from the same BSM inputs).
                         "premium_source": premium_source,
+                        # What the check of a stored quote's scale said; see
+                        # _usable_real_premium. Refused: attrs["quote_refusals"].
+                        "premium_check": premium_check,
                         "chain_quality_warning": chain_quality_blocked_reason or None,
                     }
                 )
@@ -2528,7 +2618,9 @@ class WheelRunner:
         # attached after the sort/head so it rides on the exact frame
         # returned (empty or not). Survivor rows are untouched; see
         # CLAUDE.md section 2.
-        return _attach_drops_summary(df, drops, staleness=staleness_info)
+        return _attach_drops_summary(
+            df, drops, staleness=staleness_info, quote_refusals=quote_refusals
+        )
 
     # ------------------------------------------------------------------
     # Single-ticker surface exploration (investor-scenario 2 follow-up)
@@ -2592,6 +2684,7 @@ class WheelRunner:
         """
         rows: list[pd.DataFrame] = []
         all_drops: list[dict] = []
+        all_refusals: list[dict] = []
         for d in deltas:
             for t in dtes:
                 sub = self.rank_candidates_by_ev(
@@ -2617,12 +2710,14 @@ class WheelRunner:
                 inner_drops = sub.attrs.get("drops", []) if sub is not None else []
                 for drop in inner_drops:
                     all_drops.append({**drop, "delta_target": float(d), "dte_target": int(t)})
+                if sub is not None:
+                    all_refusals += sub.attrs.get("quote_refusals", [])
         if not rows:
             out = pd.DataFrame()
         else:
             out = pd.concat(rows, ignore_index=True)
             out = out.sort_values("ev_dollars", ascending=False).reset_index(drop=True)
-        return _attach_drops_summary(out, all_drops)
+        return _attach_drops_summary(out, all_drops, quote_refusals=all_refusals)
 
     # ------------------------------------------------------------------
     # Account-aware book selection (S4 follow-up)
@@ -2946,6 +3041,7 @@ class WheelRunner:
         # Diagnostic drop log — one dict per gated-out candidate, exposed
         # on the returned frame's ``.attrs["drops"]``. See CLAUDE.md §2.
         drops: list[dict] = []
+        quote_refusals: list[dict] = []
 
         cols = list(_CC_RANK_CORE_COLUMNS)
         if include_diagnostic_fields:
@@ -2958,7 +3054,9 @@ class WheelRunner:
 
         def _empty() -> pd.DataFrame:
             df = pd.DataFrame(columns=cols)
-            return _attach_drops_summary(df, drops, staleness=staleness_info)
+            return _attach_drops_summary(
+                df, drops, staleness=staleness_info, quote_refusals=quote_refusals
+            )
 
         # ---- OHLCV + PIT cutoff ----
         try:
@@ -3272,20 +3370,24 @@ class WheelRunner:
                 ask = premium * 1.05
                 # Real EOD market mid (Phase-2 wiring) — see the puts ranker for
                 # the full rationale. Absent rail -> synthetic path unchanged.
-                _real_q = _resolve_real_premium(
+                _real_q, premium_check = _usable_real_premium(
                     conn,
                     ticker,
                     new_expiry,
                     strike,
                     "call",
                     as_of,
+                    spot=spot,
                     spot_date=spot_bar_date,
                     dte_target=int(new_dte),
+                    refusals=quote_refusals,
                 )
+                premium_source = "synthetic_bsm"
                 if _real_q is not None:
                     premium = float(_real_q["mid"])
                     bid = float(_real_q["bid"])
                     ask = float(_real_q["ask"])
+                    premium_source = "market_mid"
                 if premium <= 0.05:
                     drops.append(
                         {
@@ -3439,6 +3541,8 @@ class WheelRunner:
                             "skew_pnl": round(res.skew_pnl, 3),
                             "expected_dividend": round(applied_dividend, 4),
                             "regime_multiplier": round(res.regime_multiplier, 4),
+                            "premium_source": premium_source,
+                            "premium_check": premium_check,
                         }
                     )
                 rows.append(row)
@@ -3450,7 +3554,9 @@ class WheelRunner:
         # Drop log + S31 F1/F4 summary attached after sort/head so it
         # rides on the exact frame returned; survivor rows are
         # untouched (CLAUDE.md §2).
-        return _attach_drops_summary(df, drops, staleness=staleness_info)
+        return _attach_drops_summary(
+            df, drops, staleness=staleness_info, quote_refusals=quote_refusals
+        )
 
     # ------------------------------------------------------------------
     # Strangle EV ranking (issue #118 P1 — S14 follow-up)
@@ -3592,6 +3698,7 @@ class WheelRunner:
 
         conn = self.connector
         drops: list[dict] = []
+        quote_refusals: list[dict] = []
 
         cols = list(_STRANGLE_RANK_CORE_COLUMNS)
         if include_diagnostic_fields:
@@ -3604,7 +3711,9 @@ class WheelRunner:
 
         def _empty() -> pd.DataFrame:
             df = pd.DataFrame(columns=cols)
-            return _attach_drops_summary(df, drops, staleness=staleness_info)
+            return _attach_drops_summary(
+                df, drops, staleness=staleness_info, quote_refusals=quote_refusals
+            )
 
         # ---- OHLCV + PIT cutoff ----
         try:
@@ -3948,15 +4057,17 @@ class WheelRunner:
                 put_ask = put_premium * 1.05
                 # Real EOD market mid (Phase-2 wiring) — per-leg, same listed
                 # expiry so the two legs stay contemporaneous. See puts ranker.
-                _rq_put = _resolve_real_premium(
+                _rq_put, put_premium_check = _usable_real_premium(
                     conn,
                     ticker,
                     expiry,
                     put_strike,
                     "put",
                     as_of,
+                    spot=spot,
                     spot_date=spot_bar_date,
                     dte_target=int(new_dte),
+                    refusals=quote_refusals,
                 )
                 if _rq_put is not None:
                     put_premium = float(_rq_put["mid"])
@@ -3978,15 +4089,17 @@ class WheelRunner:
                 )
                 call_bid = call_premium * 0.95
                 call_ask = call_premium * 1.05
-                _rq_call = _resolve_real_premium(
+                _rq_call, call_premium_check = _usable_real_premium(
                     conn,
                     ticker,
                     expiry,
                     call_strike,
                     "call",
                     as_of,
+                    spot=spot,
                     spot_date=spot_bar_date,
                     dte_target=int(new_dte),
+                    refusals=quote_refusals,
                 )
                 if _rq_call is not None:
                     call_premium = float(_rq_call["mid"])
@@ -4165,6 +4278,10 @@ class WheelRunner:
                                 2,
                             ),
                             "timing_phase": timing_phase,
+                            "put_premium_source": "market_mid" if _rq_put else "synthetic_bsm",
+                            "call_premium_source": "market_mid" if _rq_call else "synthetic_bsm",
+                            "put_premium_check": put_premium_check,
+                            "call_premium_check": call_premium_check,
                         }
                     )
                 rows.append(row)
@@ -4176,7 +4293,9 @@ class WheelRunner:
         # Drop log + S31 F1/F4 summary attached after sort/head so it
         # rides on the exact frame returned; survivor rows are
         # untouched (CLAUDE.md §2).
-        return _attach_drops_summary(df, drops, staleness=staleness_info)
+        return _attach_drops_summary(
+            df, drops, staleness=staleness_info, quote_refusals=quote_refusals
+        )
 
     # ------------------------------------------------------------------
     # Mode B: EV ranking + TradingView chart context dossier

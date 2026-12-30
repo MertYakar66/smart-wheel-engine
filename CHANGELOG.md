@@ -14,6 +14,12 @@ Format: `Added` / `Changed` / `Fixed` / `Deprecated` / `Docs` /
 
 ---
 
+## 2026-12-30 — the close after #628 (desktop)
+
+**Docs** — `PROJECT_STATE.md`: `main` at `6714aee`; #628's guard recorded under Done with its checks and what is open
+before any `build`. `docs/deadlines.md`: a conditional row for that decision. The worklog fragment for #628 is
+marked merged.
+
 ## 2026-12-30 — the close after #631 (desktop)
 
 **Docs** — `PROJECT_STATE.md`: `main` at `8459829`; #631's removal recorded under Done with its checks; #628's two

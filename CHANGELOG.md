@@ -24,6 +24,11 @@ on a wrong scale held 60 of the 70 best covered-call places and 26 of the 70 bes
 does not judge a single quote, and the calculated price has its own error (work record `quote-scale`). `docs/TRADER_500K_RELIABILITY_2026-07.md` names the two
 saved runs not to rely on. Tests: `tests/test_option_quote_scale.py`.
 
+## 2026-12-30 — the close after #636 (desktop)
+
+**Docs** — `PROJECT_STATE.md`: `main` at `d0b3e3a`; #636's removal recorded under Done with its checks. The worklog fragment
+for #636 is marked merged.
+
 ## 2026-12-30 — the close after #634 (desktop)
 
 **Docs** — `PROJECT_STATE.md`: `main` at `c46980f`; #634's tests recorded under Done with their checks; #623's record of
@@ -51,7 +56,7 @@ were. `archive/README.md` lists the groups and says how to read a removed file f
 
 ## 2026-12-23 — clean-up package 3: code nothing calls (desktop)
 
-**Removed** — 72 functions and classes with no caller in `data/` and `engine/` (outside the three core files);
+**Removed** — 72 functions and classes in `data/` and `engine/` that no code left there calls (outside the three core files);
 three parameters no function read (`opportunity_zone`, `strike_pct`, `proposed_trade`); two tests that
 checked nothing else.
 

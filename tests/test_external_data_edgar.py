@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import time
 import types
 
 import pandas as pd
@@ -170,20 +169,28 @@ class TestInsiderActivitySignal:
 
 class TestRateLimiting:
     def test_min_interval_sleep_runs(self, mock: rm_module.Mocker, monkeypatch):
-        # The first call has no earlier one to wait for; the second, made at once,
-        # sleeps for what is left of the interval. The adapter's clock is real and
-        # its sleep is recorded, not slept, so the test does not wait.
+        # The adapter runs on this test's own clock, which only the test and a sleep
+        # move, so what is left of the interval is known exactly and nothing waits.
         mock.get(COMPANY_TICKERS_URL, json=_ticker_index())
+        now = [1_000.0]
         slept: list[float] = []
+
+        def sleep(seconds: float) -> None:
+            slept.append(seconds)
+            now[0] += seconds
+
         monkeypatch.setattr(
-            edgar_adapter, "time", types.SimpleNamespace(time=time.time, sleep=slept.append)
+            edgar_adapter, "time", types.SimpleNamespace(time=lambda: now[0], sleep=sleep)
         )
         adapter = EDGARAdapter(min_interval_s=60.0)
         adapter._sleep_if_needed()
-        assert slept == []
-        adapter._sleep_if_needed()  # second call hits the sleep branch
-        assert len(slept) == 1
-        assert 0.0 < slept[0] <= 60.0
+        assert slept == []  # no earlier call to wait for
+        now[0] += 12.5
+        adapter._sleep_if_needed()
+        assert slept == [47.5]  # 60 less the 12.5 seconds that have passed
+        now[0] += 61.0
+        adapter._sleep_if_needed()
+        assert slept == [47.5]  # the interval has passed: no wait
 
 
 # =========================================================================

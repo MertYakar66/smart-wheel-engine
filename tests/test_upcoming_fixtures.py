@@ -262,6 +262,11 @@ def drops_for(out: pd.DataFrame, ticker: str = TICKER) -> list[dict]:
     return [d for d in out.attrs.get("drops", []) if d.get("ticker") == ticker]
 
 
+def drop_reasons(out: pd.DataFrame, ticker: str = TICKER) -> str:
+    """Every reason the name was dropped for, in lower case, to search for the right one."""
+    return " | ".join(str(d.get("reason", "")) for d in drops_for(out, ticker)).lower()
+
+
 # ---------------------------------------------------------------------------
 # The builders' own tests
 # ---------------------------------------------------------------------------

@@ -10,13 +10,18 @@ rank on new data: "R11's new wording: it says so when the volatility index it
 reads is stale or not stored, rather than skip in silence."
 
 ``xfail(strict=True)`` marks what R11 does not yet do at ``f81f8e7``
-(2026-11-24); each marker comes off with its change. The stale case needs the
+(2026-11-24); each marker comes off with its change. Both tests hand a level to
+the reviewer directly; no feed is read here. The first is the agreed rule, for
+both forms a missing index takes: NaN, which ``get_vix_regime`` returns when the
+file is not there, and None, when there is no connector. The second is a
+proposed warning that nobody has agreed yet. The stale case needs the
 index's date on the dossier, which it does not carry today, so it is not tested
 here. Each test asserts only R11's note, never a verdict the change might choose.
 """
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -70,17 +75,22 @@ def test_r11_fires_on_an_elevated_index_in_points():
     "it reads is ... not stored, rather than skip in silence'. Today a dossier without "
     "a VIX level gets no R11 note. Remove when it lands.",
 )
-def test_r11_says_so_when_no_index_is_stored():
-    _verdict, _reason, notes = REVIEWER.review(_dossier(None))
-    assert any("R11" in n for n in notes), f"R11 skipped in silence: {notes}"
+@pytest.mark.parametrize("level", [None, float("nan")], ids=["none", "nan"])
+def test_r11_says_so_when_no_index_is_stored(level):
+    _verdict, _reason, notes = REVIEWER.review(_dossier(level))
+    r11 = [n.lower() for n in notes if "R11" in n]
+    assert any(re.search(r"not stored|missing|not available|unavailable", n) for n in r11), (
+        f"R11 does not say that the index is missing: {notes}"
+    )
 
 
 @pytest.mark.xfail(
     strict=True,
     raises=AssertionError,
-    reason="2026-11-24: a VIX feed in decimal units (0.30 for 30) reads as a "
-    "calm market, so R11 never fires and says nothing; a level below any the index has "
-    "printed (about 9) is a unit error R11 could name. Remove with the fix.",
+    reason="Proposed 2026-11-24, not agreed: a plausibility warning. A level below any the "
+    "index has printed (about 9), such as 0.30 for 30, is a unit error R11 could name; "
+    "today it counts as a calm market and R11 says nothing. Remove when it lands, or drop "
+    "the test if the warning is refused.",
 )
 def test_r11_names_an_index_level_no_market_has_printed():
     _verdict, _reason, notes = REVIEWER.review(_dossier(0.30))

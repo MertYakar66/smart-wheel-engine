@@ -39,7 +39,8 @@ def test_wilson_brackets_known_proportion(w3) -> None:
     assert 0.0 <= lo <= 0.57 <= hi <= 1.0
     assert 0.46 < lo < 0.49 and 0.65 < hi < 0.67
     # degenerate cases
-    assert all(math.isnan(x) for x in w3.wilson(0, 0))  # no trials: a NaN pair, no crash
+    lo_none, hi_none = w3.wilson(0, 0)  # no trials: exactly two bounds, both NaN
+    assert math.isnan(lo_none) and math.isnan(hi_none)
     lo0, hi0 = w3.wilson(0, 30)
     assert lo0 == 0.0 and 0.0 < hi0 < 0.2
 

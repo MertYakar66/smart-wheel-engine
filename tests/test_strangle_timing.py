@@ -651,10 +651,9 @@ class TestStrangleTimingWithIVOverlay:
                 "vix_contango": True,
             },
         )
-        assert 0 <= boosted.total_score <= 100
-        # If baseline has any score, multiplier 1.3 should not lower it.
-        if baseline.total_score < 100 / 1.3:
-            assert boosted.total_score >= baseline.total_score - 1e-6
+        # The seeded baseline is above zero and below the clamp, so the whole multiplier shows.
+        assert 0 < baseline.total_score < 100 / 1.3
+        assert boosted.total_score == pytest.approx(baseline.total_score * 1.30)
 
     def test_iv_data_can_lower_score(self):
         """Negative IV environment should reduce the adjusted score."""
@@ -670,8 +669,9 @@ class TestStrangleTimingWithIVOverlay:
                 "vix_contango": False,
             },
         )
-        # Multiplier is 0.70 → adjusted ≤ baseline (allowing for the 0..100 clamp).
-        assert depressed.total_score <= baseline.total_score + 1e-6
+        # Multiplier is 0.70: a rank under 20 takes 0.20 off, a VIX above 30 takes 0.10 off.
+        assert baseline.total_score > 0
+        assert depressed.total_score == pytest.approx(baseline.total_score * 0.70)
 
     def test_iv_data_default_keys_when_missing(self):
         """Missing keys in iv_data should default to neutral values."""
@@ -681,10 +681,9 @@ class TestStrangleTimingWithIVOverlay:
         # Multiplier becomes 1.0 + 0.05 (contango) = 1.05.
         adjusted = engine.score_entry(df, iv_data={})
         baseline = engine.score_entry(df)
-        # Adjusted should be close to baseline * 1.05, modulo the [0,100] clamp. The
-        # seeded baseline sits below the clamp, so the check applies.
-        assert baseline.total_score < 100 / 1.05
-        assert adjusted.total_score >= baseline.total_score - 1e-6
+        # The seeded baseline is above zero and below the clamp, so the whole 5% shows.
+        assert 0 < baseline.total_score < 100 / 1.05
+        assert adjusted.total_score == pytest.approx(baseline.total_score * 1.05)
 
     def test_recommendation_recomputed_from_adjusted_score(self):
         """Recommendation should be derived from the IV-adjusted score."""

@@ -6,7 +6,7 @@ status: in-flight
 terminal: desktop
 decisions: [D29, D40]
 date: 2026-12-23
-headline: 25 test files repaired where a check could never fail or passed on nothing, and one that broke on Windows; 72 new data-feed checks, 30 of them strict expected failures that name defects and rules not yet built
+headline: 25 test files repaired where a check could never fail or passed on nothing, and one that broke on Windows; 73 new data-feed checks, 30 of them strict expected failures that name defects and rules not yet built
 surface: [tests/, TESTING.md, FILE_MANIFEST.md]
 ---
 
@@ -33,18 +33,19 @@ there. One file broke on Windows because it wrote its fixtures in the PC's own t
   (0.507 for a maximum of 0.5). The test now states the promise and is `xfail(strict)`, for that
   failure only.
 - **Six new files, `tests/test_upcoming_*.py`.** They feed the read path made-up files in the shapes a new data
-  feed could send. 42 checks pass. 30 are `xfail(strict)`: 25 name a shape the engine handles wrongly today; 4 name
+  feed could send. 43 checks pass. 30 are `xfail(strict)`: 25 name a shape the engine handles wrongly today; 4 name
   rules D40 point 12 agreed but nobody built, where the engine sees the gap and falls back or says nothing; 1 names a
   proposed warning.
 - **After Codex's check.** Five repaired checks still accepted a wrong result: a rate divided by 100 twice, a 5%
   bonus that was never added, a wait 59 seconds too short, one bound in place of two, and candidates lost before the
   EV floor. Each now names the exact result. Three neighbours with the same weakness (the volatility loader, the 1.30
   and the 0.70 multiplier) are repaired too. The EV-floor check runs on a made-up market, so it needs no data. An
-  expected refusal must give its own reason.
+  expected refusal must give its own reason; for a missing interest rate, "rate" alone is not enough, and a control
+  test holds that.
 
 ## Evidence
 
-- `python -m pytest tests/test_upcoming_*.py -q`: 42 passed, 30 xfailed.
+- `python -m pytest tests/test_upcoming_*.py -q`: 43 passed, 30 xfailed.
 - Each wrong result Codex described was put into the engine in memory: the old check passed and the new one fails.
 - The fast lane before and after, in separate copies of the repository, is in the pull request.
 

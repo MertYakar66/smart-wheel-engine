@@ -35,7 +35,7 @@ were. `archive/README.md` lists the groups and says how to read a removed file f
 ## 2026-12-23 — clean-up package 2: honest tests (desktop)
 
 **Added** — six files `tests/test_upcoming_*.py`: the read path fed with made-up files in the shapes a new data
-feed could send. 42 checks pass; 30 are strict expected failures: 25 shapes the engine handles wrongly today
+feed could send. 43 checks pass; 30 are strict expected failures: 25 shapes the engine handles wrongly today
 (among them earnings-date formats that disarm the lockout, and option quotes no market can show), 4 cases of rules
 D40 agreed and nobody built, and 1 proposed warning.
 

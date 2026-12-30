@@ -46,7 +46,18 @@ from tests.test_upcoming_fixtures import (
 
 _KEY = ("spot", "strike", "premium", "iv", "ev_dollars", "prob_profit")
 _NAMES_IV = re.compile(r"\biv\b|implied vol")
-_NAMES_RATE = re.compile(r"\brates?\b|treasury")
+
+
+def _refused_for_no_rate(out: pd.DataFrame) -> bool:
+    """One drop, and its reason says that the risk-free or Treasury rate is missing.
+
+    "Rate" alone is not enough: a rate limit or a dividend rate is another matter."""
+    if len(drops_for(out)) != 1:
+        return False
+    why = drop_reasons(out)
+    names_it = re.search(r"risk[- ]free|treasury", why)
+    says_missing = re.search(r"\b(no|not|missing|unknown|unavailable)\b", why)
+    return bool(names_it and says_missing)
 
 
 @pytest.fixture
@@ -287,8 +298,28 @@ def test_a_live_rank_refuses_when_no_rate_is_known(folder):
     live = last_business_day()
     out = rank(write_market(folder, end=live, with_treasury=False), live=True)
     assert len(out) == 0, "priced with the 5% fallback rate"
-    why = drop_reasons(out)
-    assert _NAMES_RATE.search(why), f"refused for another reason: {why!r}"
+    assert _refused_for_no_rate(out), f"refused for another reason: {drop_reasons(out)!r}"
+
+
+def test_only_a_missing_risk_free_rate_counts_as_that_refusal():
+    """The control for the refusal above: an unrelated rejection does not satisfy it."""
+
+    def refused(*reasons: str) -> bool:
+        out = pd.DataFrame()
+        out.attrs["drops"] = [{"ticker": TICKER, "gate": "data", "reason": r} for r in reasons]
+        return _refused_for_no_rate(out)
+
+    assert refused("no risk-free rate for this date")
+    assert refused("Treasury yield missing")
+    for other in (
+        "rate limit exceeded",
+        "dividend rate missing",
+        "Treasury feed: rate limit exceeded",
+        "history too short",
+    ):
+        assert not refused(other), other
+    assert not refused()
+    assert not refused("no risk-free rate for this date", "history too short")
 
 
 def test_a_live_rank_with_a_rate_file_prices(folder):

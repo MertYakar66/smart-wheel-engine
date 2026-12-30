@@ -57,14 +57,24 @@ engine adjusted them only for rows named "Stock Split". On 15,987 of 293,632 sto
   (0.8% of that month's days). 79 more, in runs of HOOD, SMCI, SPGI and PGR, may be real too. Such a candidate is ranked
   on its calculated price, clearly marked.
 
+- **"Refused" means "not checked against the market", never "now right".** The calculated price has its own error. On the
+  seven days, against sound stored prices, it is about 8% too high for calls and 8% too low for puts (medians; single
+  options differ far more). It is wrong where the stored volatility jumps for one day: AMZN on 2026-03-16 reads 84, the
+  days around it 30 to 35; JNJ and ORLY jump the same day.
+- **The check judges the day's list, not the single contract.** GILD on 2021-03-15, call 67.5 for 2021-04-01: bid 0.11,
+  ask 2.30, stored at 1.205, while two weeks more cost 0.605. The list fits, so the quote is used, and it stands in the
+  new top ten.
+- **Doubled option prices with right strikes can pass:** 7 of 9 sound lists did, tried at twice the price. The check is
+  one of scale against the stock. No such error was found in the seven days.
+
 ## How we fixed it
 See "What worked". Refuse-only: no candidate gains a price it did not have, and every one still goes through
 `EVEngine.evaluate`.
 
 ## Evidence
 - `tests/test_option_quote_scale.py`: 56 tests, no data needed. 45 of them fail on the old engine.
-- Seven past days, 154 stocks, old engine against new: in the ten best covered calls a wrong price held 60 of 70 places,
-  now none. Best EV on 2024-05-15: $20,529 before, $246 after; on 2026-03-16: $21,765 before, $766 after. The ten best
+- Seven past days, 154 stocks, old engine against new: in the ten best covered calls a price on a wrong scale held 60 of 70
+  places, now none; in the ten best strangles 26 of 70, now none. Best EV on 2024-05-15: $20,529 before, $246 after; on 2026-03-16: $21,765 before, $766 after. The ten best
   puts are unchanged on every day. All 337 rows whose EV changed are on stock-days a separate count had marked.
 - AAPL, MSFT and GOOGL: none of 270 rows refused; largest distance on any day 2.65%.
 - Today's ranking, 3,206 rows: every old value is the same.
@@ -78,6 +88,8 @@ No saved result with strangles on stored quotes was found. The files record the 
 their calls were wrong is not known.
 
 ## Unresolved / handoff
+- Named by the Risk Engineer, not approved and not started: a check of the single quote, the one-day jumps in the stored
+  volatility, and `premium_source` on the dashboard, which does not show it.
 - The factors for the twelve spin-off stocks.
 - `tests/test_option_premium_accessor.py::test_distill_real_aapl_partition` fails with the real data root, on `main` too:
   it looks for an AAPL folder of 2023 that is not at that place.

@@ -19,8 +19,9 @@ Format: `Added` / `Changed` / `Fixed` / `Deprecated` / `Docs` /
 **Fixed** — `engine/wheel_runner.py`, `engine/data_connector.py`: before a ranking uses a stored option price, the engine
 compares the stock price that day's options show with its own. More than 3% apart: the stored price is refused, the
 calculated one is used, and the result says so (`premium_source`, `premium_check`, `quote_refusals`), for puts, covered
-calls and strangles. The old quotes of NVDA and CSX are rescaled for their splits of 2021. On seven past days a wrong
-price held 60 of the 70 best covered-call places; now none. `docs/TRADER_500K_RELIABILITY_2026-07.md` names the two
+calls and strangles. The old quotes of NVDA and CSX are rescaled for their splits of 2021. On seven past days a price
+on a wrong scale held 60 of the 70 best covered-call places and 26 of the 70 best strangle places; now none. The check
+does not judge a single quote, and the calculated price has its own error (work record `quote-scale`). `docs/TRADER_500K_RELIABILITY_2026-07.md` names the two
 saved runs not to rely on. Tests: `tests/test_option_quote_scale.py`.
 
 ## 2026-12-30 — the close after #634 (desktop)

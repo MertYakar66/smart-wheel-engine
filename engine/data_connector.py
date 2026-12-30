@@ -229,6 +229,8 @@ class MarketDataConnector:
         # (CI, fresh clones). Cached per ticker for the connector's lifetime.
         self._option_premium_dir = paths.option_premium_dir()
         self._option_premium_cache: dict[str, pd.DataFrame] = {}
+        # The call/put pairs of one (ticker, day) nearest the money; see option_quote_scale.
+        self._quote_scale_cache: dict[tuple[str, pd.Timestamp], pd.DataFrame] = {}
 
     # ------------------------------------------------------------------
     # Internal helpers
@@ -1142,6 +1144,11 @@ class MarketDataConnector:
         for _dc in ("date", "expiration"):
             if _dc in df.columns and not pd.api.types.is_datetime64_any_dtype(df[_dc]):
                 df[_dc] = pd.to_datetime(df[_dc], errors="coerce")
+        # The same for the numbers ``option_quote_scale`` calculates with: a file that
+        # holds them as text must not stop a ranking.
+        for _nc in ("dte", "strike", "mid"):
+            if not pd.api.types.is_numeric_dtype(df[_nc]):
+                df[_nc] = pd.to_numeric(df[_nc], errors="coerce")
         # Back-adjust RAW larder strikes/premiums into the engine's split-adjusted
         # frame (the larder is unadjusted; Bloomberg OHLCV is split-adjusted).
         df = self._split_adjust_option_premium(df, t)
@@ -1158,8 +1165,13 @@ class MarketDataConnector:
         carry ~10x-off strikes vs the engine's spot, so the ranker's solved
         strike never matches a listed one (silent fallback) — or worse, matches a
         wrong one. Divide strike/bid/ask/mid/close by the cumulative forward
-        ``Stock Split`` factor (``get_corporate_actions`` ratios). Degrades to
-        unchanged when there is no split data or no split affects the window.
+        split factor (``get_corporate_actions`` ratios). A split comes under two
+        names: a "Stock Split" gives the new shares per old one (NVDA 2024: 10), a
+        "Stock Dividend" gives the shares ADDED to each old one (NVDA 2021: 3,
+        CSX 2021: 2), so its factor is one more. Spin-offs rescale the OHLCV too,
+        but the file holds no price factor for them: those quotes stay as they are,
+        and ``option_quote_scale`` finds them. Degrades to unchanged when there is
+        no split data or no split affects the window.
         Mutates the freshly-read (uncached) frame in place — safe, pre-cache.
         """
         if df.empty or "date" not in df.columns:
@@ -1170,11 +1182,13 @@ class MarketDataConnector:
             return df
         if ca.empty or "action_type" not in ca.columns or "effective_date" not in ca.columns:
             return df
-        sp = ca[ca["action_type"].astype(str).str.strip() == "Stock Split"]
+        kind = ca["action_type"].astype(str).str.strip()
+        sp = ca[kind.isin(["Stock Split", "Stock Dividend"])]
         if sp.empty or "ratio" not in sp.columns:
             return df
         ratios = pd.to_numeric(sp["ratio"], errors="coerce")
         keep = ratios.notna() & (ratios > 0)
+        ratios = ratios + (kind.loc[sp.index] == "Stock Dividend")
         if not keep.any():
             return df
         factor = _cumulative_split_factor(
@@ -1277,6 +1291,58 @@ class MarketDataConnector:
             return None
         row = side.loc[idx]
         return {c: row[c] for c in OPTION_PREMIUM_COLUMNS if c in side.columns}
+
+    def option_quote_scale(
+        self, ticker: str, date: str | pd.Timestamp, spot: float
+    ) -> tuple[float, float] | None:
+        """The stock price one day's stored quotes show, and its distance from *spot*.
+
+        A call and a put with one strike and expiration tie the stock price down:
+        ``strike + call - put``. Interest and dividends move it by about half a
+        percent over the 7 to 45 days used here. It is read at the five strikes of
+        each expiration where call and put are closest.
+
+        That compares the scale of the strikes. Option prices in a wrong unit (cents
+        for dollars) can hide there, because call and put are nearly equal near the
+        money. So the unit is read too, from the 15 closest strikes: call minus put
+        falls by one dollar per dollar of strike. A factor of 3 or more either way
+        counts as a wrong unit; a smaller one (doubled prices) can pass.
+
+        Returns ``(price shown, distance)``, the distance as a share of *spot*, each
+        the median over the expirations; ``None`` when the day holds no pair to
+        compare. A large distance means that the quotes do not fit *spot*: a split or
+        spin-off applied to one of them only, another company's quotes, or a wrong
+        unit. For a wrong unit the distance is the unit's own, 99 for a factor of 100.
+        """
+        if not np.isfinite(spot) or spot <= 0:
+            return None
+        key = (normalize_ticker(ticker), pd.Timestamp(date).normalize())
+        if key not in self._quote_scale_cache:
+            df = self._load_option_premium(ticker)
+            on = ["expiration", "strike"]
+            near = df[(df["date"] == key[1]) & df["dte"].between(7, 45)]
+            sides = [near.loc[near["right"] == r, on + ["mid"]] for r in ("call", "put")]
+            pairs = sides[0].merge(sides[1], on=on, suffixes=("_call", "_put")).dropna()
+            pairs["shown"] = pairs["strike"] + pairs["mid_call"] - pairs["mid_put"]
+            pairs["gap"] = (pairs["mid_call"] - pairs["mid_put"]).abs()
+            closest = pairs.sort_values(["expiration", "gap"], kind="stable")
+            self._quote_scale_cache[key] = closest.groupby("expiration").head(15)
+        pairs = self._quote_scale_cache[key]
+        if pairs.empty:
+            return None
+        five = pairs.groupby("expiration").head(5)
+        far = (five["shown"] / spot - 1.0).abs()
+        by_expiration = five.assign(far=far).groupby("expiration")[["shown", "far"]].median()
+        shown, distance = by_expiration.median()
+        falls = []  # call minus put, in dollars per dollar of strike (least squares)
+        for _, chain in pairs.groupby("expiration"):
+            if chain["strike"].nunique() >= 3:
+                x = chain["strike"] - chain["strike"].mean()
+                falls.append(-(x * (chain["mid_call"] - chain["mid_put"])).sum() / (x * x).sum())
+        unit = float(np.median(falls)) if falls else 1.0
+        if not 1 / 3 < unit < 3:
+            distance = max(distance, abs(unit - 1.0))
+        return float(shown), float(distance)
 
     def list_option_expirations(
         self,

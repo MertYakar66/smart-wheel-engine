@@ -1,5 +1,10 @@
 # TRADER-500K Reliability Campaign — Final Report (2026-07)
 
+> **Do not rely on W05_rail and W09_rail (added 2026-12-30).** These two runs, section 4 and every sentence that quotes
+> them priced covered calls with stored option quotes, some of them on another scale than the stock price. The engine now
+> refuses such prices; the two runs were not made again. The eleven other windows used calculated prices only.
+> See the worklog fragment `quote-scale`.
+
 _A $500,000 simulated portfolio traded **only** on the engine's ranked output (fully mechanical: weekly rank, top-20 execution slice, EV>0, max 5 opens/week, 1 contract/name, R10 armed, hold-to-expiry, engine-selected covered calls after assignment), replayed over eleven overlapping 18-month windows (2020-01 → 2026-06) at three friction levels, plus two re-runs with real Theta market premiums. Coordination + full audit trail: issue #517. Bundles: `docs/verification_artifacts/trader500k/` (13 bundles; ~180k Phase-A/B forecast-outcome pairs analyzed, rail provenance separate). Method per `SIM_200K_RELIABILITY` / I1-calibration precedent; driver `backtests/regression/trader500k_campaign.py`._
 
 ## Headline verdicts
@@ -65,6 +70,8 @@ _Every figure in this section is recomputed deterministically from the committed
 **Actionable interpretation**: on the full menu `ev_dollars` earns its rank authority when dispersion is high and *inverts* in calm bulls (its top names are structurally the high-IV names that underperform quiet tapes). `prob_profit` is the more robust ordering signal across regimes. The ranker's value is real but conditional — selection, not sizing, and regime-aware — and within the slice it actually trades, the ordering held in every window (§7).
 
 ## 4. Premium provenance (Phase C: real Theta mids vs synthetic BSM)
+
+_Do not rely on this section: see the note at the top._
 
 - **Economics are provenance-sensitive, in both directions**: W05_rail roughly halved the bear-window return (+4.8% → +2.1%; committed value 2.146%, correction — originally misrounded +2.2%; still beating both benchmarks); W09_rail *raised* returns (+15.0% → +21.5%). Matched-pair premium deltas (real mid vs synthetic, market_mid rows): W05 mean +6.6% (IQR −2.4..+18.2%), W09 +2.3% (IQR −12.5..+14.7%) — name- and window-dependent with wide dispersion, so synthetic-BSM error does not cancel at book level and can flip either way.
 - **Calibration is provenance-robust**: matched-pair top-bin realized 0.813 vs 0.803 (W05) and 0.762 vs 0.761 (W09); Brier identical to 3 decimals. **The probability miscalibration lives in the forward-distribution model, not the premium synthesis.**

@@ -1,13 +1,14 @@
-"""Synthetic market folders for the upcoming-data tests, and the tests of the builders.
+"""Synthetic market folders for tests that need no data, and the tests of the builders.
 
 DECISIONS.md D40 plans new feeds for the engine: refreshed stock bars, dividends,
 earnings dates, interest rates and volatility series, and new option chains for 0
 to 45 days (D40 point 2), served by "one chained reader" over frozen and new files
-(D40 point 18). The ``tests/test_upcoming_*.py`` files feed data shaped like those
-feeds, with the faults such feeds carry (missing fields, stale dates, outliers,
-unit errors, empty sets), through the paths the engine reads today. This module
-holds the builders they share and checks the builders themselves, so that a test
-which expects a refusal cannot pass because the fixture never reached the engine.
+(D40 point 18). This module writes made-up folders the engine reads as it reads the
+real ones, and checks the builders themselves, so that a test which expects a refusal
+cannot pass because the fixture never reached the engine. Today
+``tests/test_consume_ranker_row_anchor.py`` uses it. The tests of the shapes and faults
+such feeds can carry come as their own change, before any new feed is connected
+(``docs/deadlines.md``).
 
 Everything here is invented: one made-up ticker, a seeded random walk for prices,
 flat implied volatility, a flat 4 % rate and earnings dates outside the trade

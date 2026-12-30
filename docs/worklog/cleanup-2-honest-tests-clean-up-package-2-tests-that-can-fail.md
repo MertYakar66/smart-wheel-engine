@@ -1,13 +1,13 @@
 ---
 id: cleanup-2-honest-tests
-title: "Clean-up package 2: tests that can fail, and a list of the feed shapes the engine reads wrongly"
+title: "Clean-up package 2: tests that can fail"
 kind: verification
 status: in-flight
 terminal: desktop
-decisions: [D29, D40]
+decisions: [D29]
 date: 2026-12-23
-headline: 25 test files repaired where a check could never fail or passed on nothing, and one that broke on Windows; 73 new data-feed checks, 30 of them strict expected failures that name defects and rules not yet built
-surface: [tests/, TESTING.md, FILE_MANIFEST.md]
+headline: 25 test files repaired where a check could never fail or passed on nothing, and one that broke on Windows; a made-up market lets a ranker test run without data; the tests of data-feed shapes come later, on their own
+surface: [tests/, TESTING.md, FILE_MANIFEST.md, docs/deadlines.md]
 ---
 
 The second of five clean-up packages. Only tests and their registry rows change. No engine, data or script file
@@ -32,30 +32,29 @@ there. One file broke on Windows because it wrote its fixtures in the PC's own t
 - **One defect found and marked.** `optimize_position_weights` can return a weight above `max_weight`
   (0.507 for a maximum of 0.5). The test now states the promise and is `xfail(strict)`, for that
   failure only.
-- **Six new files, `tests/test_upcoming_*.py`.** They feed the read path made-up files in the shapes a new data
-  feed could send. 43 checks pass. 30 are `xfail(strict)`: 25 name a shape the engine handles wrongly today; 4 name
-  rules D40 point 12 agreed but nobody built, where the engine sees the gap and falls back or says nothing; 1 names a
-  proposed warning.
+- **One new file, `tests/test_upcoming_fixtures.py`.** It writes a made-up market the engine reads as it reads a real
+  one. The EV-floor check uses it.
 - **After Codex's check.** Five repaired checks still accepted a wrong result: a rate divided by 100 twice, a 5%
   bonus that was never added, a wait 59 seconds too short, one bound in place of two, and candidates lost before the
   EV floor. Each now names the exact result. Three neighbours with the same weakness (the volatility loader, the 1.30
-  and the 0.70 multiplier) are repaired too. The EV-floor check runs on a made-up market, so it needs no data. An
-  expected refusal counts only by its exact gate name (`stale_iv`, `risk_free_rate`) or by the engine's own drop for a
-  missing implied volatility. A list of words can always be met by another sentence. Refused by anything else is a
-  plain failure, not an expected one; a control test holds that. The two gate names are proposals: no such gate
-  exists yet. R11's note on a missing index counts only by its exact start, `R11: no volatility index`, a proposal too.
+  and the 0.70 multiplier) are repaired too. The EV-floor check runs on a made-up market, so it needs no data.
 
 ## Evidence
 
-- `python -m pytest tests/test_upcoming_*.py -q`: 43 passed, 30 xfailed.
+- `python -m pytest tests/test_upcoming_fixtures.py -q`: 5 passed.
 - Each wrong result Codex described was put into the engine in memory: the old check passed and the new one fails.
 - The fast lane before and after, in separate copies of the repository, is in the pull request.
 
 ## Unresolved / handoff
 
-- **The 30 markers are open work, not noise.** The two that matter most before new data arrives: some
-  earnings-date formats disarm the earnings lockout, and the option-premium rail serves quotes no market can
-  show. Remove a marker only with its fix.
+- **Five files of feed-shape tests are set aside, not dropped.** They feed the engine made-up files in the shapes a new
+  data feed could send, and state 30 times what it does not do yet. From its second check on, every fault Codex named
+  was in them, so they get a review of their own. They are on the desktop branch `claude/feed-shape-tests`, and at
+  `36f5550` in #634, and come as their own pull request before any new data feed is connected (`docs/deadlines.md`).
+  The two findings that matter most:
+  - some formats of an earnings date (a number such as 20260115, a time with a zone) switch the earnings lockout off;
+  - option quotes no market can show (prices in cents, a bid above the ask, one side missing) are accepted and priced.
+    This one could also touch the quotes held today: nobody has counted yet whether they hold such rows.
 - The tests marked `requires_data` were not run here: this package was tested with an empty data folder.
 - Two launch-blocker tests have the same weakness, and their change needs the Operator's own sign-off, so it is not
   in this package. `test_kelly_size_exceeded_shape_via_direct_log_check` (`tests/test_ev_authority_log_schema.py`)

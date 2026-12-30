@@ -50,12 +50,15 @@ RATE_PCT = 4.0  # the treasury file is in percent, as the connector expects
 
 @dataclass(frozen=True)
 class SyntheticMarket:
-    """A written synthetic data folder and the facts a test compares against."""
+    """A written synthetic data folder and the facts a test compares against.
+
+    ``spot`` and ``dates`` are those of the seeded walk. A caller that passes its own
+    ``ohlcv`` to ``write_market`` compares with that panel, not with these two."""
 
     folder: Path
-    spot: float  # the last close the builder wrote
+    spot: float  # the last close of the seeded walk
     as_of: str
-    dates: pd.DatetimeIndex
+    dates: pd.DatetimeIndex  # the days of the seeded walk
 
 
 def isolate_data_root(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:

@@ -12,11 +12,12 @@ surface: [engine/wheel_runner.py, engine/data_connector.py]
 ---
 
 ## Goal
-No ranking may rest on a stored option price that does not fit the stock price. HON on 2026-03-16 ranked with
-+$21,787 for one covered call.
+No ranking may rest on a stored option price that does not fit the stock price. On 2026-03-16 one covered call on HON
+(63 days) showed an expected value of +$21,787.
 
 The stock prices are adjusted for every split, stock dividend and spin-off. The stored option quotes are raw, and the
-engine adjusted them only for rows named "Stock Split". On 15,987 of 293,632 stock-days (5.4%) the two did not fit.
+engine adjusted them only for rows named "Stock Split". On 15,987 of 293,632 stock-days (5.4%) the two were more than
+3% apart.
 
 ## What we tried
 - **One strike per expiry** for the comparison. A list whose premiums are in cents escaped on 0.9% of the days: where
@@ -68,14 +69,20 @@ engine adjusted them only for rows named "Stock Split". On 15,987 of 293,632 sto
   one of scale against the stock. No such error was found in the seven days.
 
 ## How we fixed it
-See "What worked". Refuse-only: no candidate gains a price it did not have, and every one still goes through
-`EVEngine.evaluate`.
+See "What worked". A refused quote leaves the calculated price that is used when there is no quote. An expected value can
+fall or rise by that, and every candidate still goes through `EVEngine.evaluate`.
 
 ## Evidence
 - `tests/test_option_quote_scale.py`: 56 tests, no data needed. 45 of them fail on the old engine.
 - Seven past days, 154 stocks, old engine against new: in the ten best covered calls a price on a wrong scale held 60 of 70
-  places, now none; in the ten best strangles 26 of 70, now none. Best EV on 2024-05-15: $20,529 before, $246 after; on 2026-03-16: $21,765 before, $766 after. The ten best
-  puts are unchanged on every day. All 337 rows whose EV changed are on stock-days a separate count had marked.
+  places, now none; in the ten best strangles 26 of 70, now none. Highest EV among the ten covered calls on 2024-05-15:
+  $20,529 before, $246 after; on 2026-03-16: $21,765 before, $766 after. The ten best puts are unchanged on every day.
+- The EV changed in 337 rows, all on stock-days a separate count had marked: 308 fell, 29 rose. Six went from below zero
+  to above it (4 puts, 2 strangles, now $4 to $57), because the wrong price had been too low; 183 went the other way.
+  Three strangles (MMM, WDC) appear and one covered call (NVDA) disappears: the engine drops an option of $0.05 or less.
+- The four backtest replays, on `main` (`fcaa8de`) and on this branch: all 582 numbers are identical. They never found a
+  stored price (223,730 looks), so they show only that nothing else changed. All four fail against the numbers saved in
+  July, on `main` in the same way.
 - AAPL, MSFT and GOOGL: none of 270 rows refused; largest distance on any day 2.65%.
 - Today's ranking, 3,206 rows: every old value is the same.
 
@@ -88,6 +95,9 @@ No saved result with strangles on stored quotes was found. The files record the 
 their calls were wrong is not known.
 
 ## Unresolved / handoff
+- Why the four replays no longer give the numbers saved in July. Not looked into. One candidate: they ask FRED for credit
+  spreads, and FRED now gives them only from 2023-12-31.
+- The ranking asks FRED again on every call, and goes on without the figure when no answer comes, with no warning.
 - Named by the Risk Engineer, not approved and not started: a check of the single quote, the one-day jumps in the stored
   volatility, and `premium_source` on the dashboard, which does not show it.
 - The factors for the twelve spin-off stocks.

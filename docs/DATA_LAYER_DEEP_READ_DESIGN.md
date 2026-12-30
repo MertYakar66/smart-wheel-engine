@@ -231,7 +231,7 @@ change** (re-baseline on adoption) and is **R4** in the roadmap — *planned, no
 executed*. It must not weaken the downgrade-only contract: a richer/worse spread
 can make a candidate worse (proceed→review/skip) but never rescue a negative-EV
 trade. Theta historical option coverage is the survivor-biased larder
-(`docs/THETA_LARDER_SCOPE.md`); delisted-name chains are **not** available, so
+(the finished `option_history` pull); delisted-name chains are **not** available, so
 deep-history backtests (R6) price via tiers 2–3, and only recent/live runs get
 tier 1.
 

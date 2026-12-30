@@ -2,9 +2,9 @@
 id: remove-unused-files-2026-12-30
 title: Remove 169 unused files, engine unchanged
 kind: docs
-status: in-flight
+status: merged
 terminal: desktop
-pr:
+pr: 631
 decisions: []
 date: 2026-12-30
 headline: 169 finished or replaced files leave the current version; 13 of the 182 listed stay because something still leans on them

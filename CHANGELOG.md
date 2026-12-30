@@ -14,6 +14,11 @@ Format: `Added` / `Changed` / `Fixed` / `Deprecated` / `Docs` /
 
 ---
 
+## 2026-12-30 — the close after #631 (desktop)
+
+**Docs** — `PROJECT_STATE.md`: `main` at `8459829`; #631's removal recorded under Done with its checks; #628's two
+open faults and the four waiting packages under Next action. The worklog fragment for #631 is marked merged.
+
 ## 2026-12-30 — 169 unused files removed (desktop)
 
 **Removed** — 118 finished documents and test outputs under `docs/`, 14 old `scripts/`, 12 one-time or replaced

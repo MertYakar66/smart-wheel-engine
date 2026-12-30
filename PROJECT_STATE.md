@@ -1,6 +1,8 @@
 # Project State
 
-**Last updated:** 2026-12-04 (close after #621, `main` at `9a2bfd7`: the dashboard's `next` moves from 16.1.6 to
+**Last updated:** 2026-12-30 (close after #631, `main` at `8459829`: 169 files that nothing used are removed and
+the engine is unchanged; all 3,907 tests of the fast lane give the same result before and after. #628 is open:
+Codex found two small faults in it. Earlier, 2026-12-04: close after #621, `main` at `9a2bfd7`: the dashboard's `next` moves from 16.1.6 to
 16.4.6 with its lock file, for #620; on the desktop the install without install scripts, the type check, the
 lint and the build pass before and after; CI does not build the dashboard, and a merge installs nothing.
 Earlier, 2026-11-17: the update on #606 posted, on the Operator's yes to its text, and read back from
@@ -206,8 +208,10 @@ described here is no longer accurate.
 
 ## 0. Direction, handoff, and the restart record — read this first
 
-**Branches:** `main` is at `9a2bfd7` (2026-12-04). Others on `origin`:
-- `claude/close-621`, the pen's branch for this record, while it is open.
+**Branches:** `main` is at `8459829` (2026-12-30). Others on `origin`:
+- `claude/cleanup-1-safety`, the pen's branch for #628, open.
+- `claude/remove-unused-files`, merged as #631; it goes on the Operator's word.
+- `claude/close-631`, the pen's branch for this record, while it is open.
 
 D31 step 6 deleted the four data branches on 2026-10-09 (#559): `deep-history/bloomberg-raw`,
 `claude/daybot-bloomberg-pull`, `backup/drive-tier-c-2026-07-22` and `data/drive-migration`.
@@ -828,6 +832,18 @@ desktop's checkout still has the round 3 branch locally.
     request as a draft for that reason, as the prompt told it to; the pen marked it ready after the
     independent check. This change touches no Python file.
   - **Follow-ups proposed, none started:** under Proposed, below.
+- **169 unused files removed (#631, merged 2026-12-30 as `8459829`).**
+  - **Approval.** The Operator: "Our aim is to get rid of unused files". To the pen's plan and its question "Do
+    you approve this plan and the removal of up to 179 unused files on a local branch?" they answered "Yes,
+    remove them"; then "Yes, upload it" and "Yes, merge it" (all 2026-12-30).
+  - **What went.** 118 files under `docs/`, 14 in `scripts/`, 12 in `staging/`, 4 dashboard parts and 21 in
+    `archive/`. `archive/README.md` lists the groups and says how to read a removed file from git.
+  - **What stayed.** 13 of the 182 listed files, because something still leans on them; the worklog fragment names
+    each with its reason.
+  - **Checks.** The fast lane, compared test by test with `73cacac`: 3,907 tests on both sides, none gone, none with
+    another result; one fails on both, on the desktop only. CI: 9 of 9 on the head. Codex passed the exact version
+    (`fbd55b0`) twice: on issue #630 and in its review on GitHub. The backtest regression lane was not run: no
+    engine file changed.
 - **Remains.**
   1. **Desktop card 2, copy and prove.** Nothing is deleted. Confirmed on
      2026-09-26, after Codex's review ("agree with changes"; the pen checked each
@@ -1021,7 +1037,14 @@ desktop's checkout still has the round 3 branch locally.
      whole root, `_logs/` included, matched `swe-data/` both ways by MD5 (next action 1).
   7. **Card 2d's addendum**: done in #565 (above).
 - **Next action.**
-  - **Now (2026-12-04).**
+  - **Now (2026-12-30).**
+    - **#628 is open** (the data manifest refuses private names it knows). CI is green. On #630 Codex named two
+      faults in `scripts/data_manifest.py`; the pen reproduced both on made-up data. A dated file dropped on purpose
+      leaves its old date in the manifest, and a path listed twice loses one row without a warning. `main` has both
+      today, and the real manifest has neither case. The repair waits for the Operator's word.
+    - **Four more clean-up packages are ready on the desktop, not pushed:** tests that could not fail, unused code,
+      documents, and checks. They come one at a time, after #628.
+  - **As of 2026-12-04, unchanged since.**
     - **#620 is answered on `main`** (#621, above). The issue stays open until the Operator or the Portfolio
       Manager closes it. What follows from it waits for the Operator's word (Proposed, below); the first is
       the packages of the checkout the dashboard runs from.
@@ -1177,6 +1200,8 @@ desktop's checkout still has the round 3 branch locally.
   gone before the trash baseline. The Flex token is due before the Dashboard's next `update`,
   which pulls Flex.
 - **Authorized.**
+  - **The removal of unused files (2026-12-30):** the three answers quoted under Done. Done: #631 merged as
+    `8459829`, and this close.
   - **The plan for #620 (2026-12-03):** "Approve the plan", the Operator's answer to "Do you approve the plan
     for #620, the dashboard's upgrade to next 16.4.6?". The plan's last line, what the approval authorizes:
     "One change run by a desktop Executor session on its own branch and worktree: `next` 16.4.6 in

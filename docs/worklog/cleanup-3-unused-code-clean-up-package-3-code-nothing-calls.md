@@ -2,8 +2,9 @@
 id: cleanup-3-unused-code
 title: "Clean-up package 3: code nothing calls"
 kind: refactor
-status: in-flight
+status: merged
 terminal: desktop
+pr: 636
 decisions: [D10, D29]
 date: 2026-12-23
 headline: 72 functions and classes with no surviving caller removed from data/ (55) and engine/ (17), and four package files stop re-exporting; no calculation, data read or model changes

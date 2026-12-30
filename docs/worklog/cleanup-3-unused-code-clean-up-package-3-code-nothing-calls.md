@@ -6,7 +6,7 @@ status: in-flight
 terminal: desktop
 decisions: [D10, D29]
 date: 2026-12-23
-headline: 72 functions and classes with no caller removed from data/ (55) and engine/ (17), and four package files stop re-exporting; no calculation, data read or model changes
+headline: 72 functions and classes with no surviving caller removed from data/ (55) and engine/ (17), and four package files stop re-exporting; no calculation, data read or model changes
 surface: [data/, engine/features/, engine/external_data/, engine/performance_metrics.py, engine/data_connector.py, engine/risk_manager.py, utils/]
 ---
 
@@ -20,7 +20,8 @@ such as `check_freshness` suggests a check that never runs.
 
 ## How we fixed it
 
-- **Functions and classes with no caller, 72 in all: 55 in `data/`, 17 in `engine/`.** `data/`: the 27 `load_<name>` wrappers (`load(name)` does
+- **Functions and classes with no surviving caller, 72 in all: 55 in `data/`, 17 in `engine/`.** Two of them
+  (`get_all_options`, `get_all_spot_prices`) were called by a third, `build_trade_universe`; all three go. `data/`: the 27 `load_<name>` wrappers (`load(name)` does
   the same), six accessors, seven pipeline methods, four feature-store methods, five quality functions, six
   schema classes. `engine/`: thirteen feature methods, three report functions and one connector helper.
 - **Package files that re-exported names nobody imported from them:** `data`, `utils`, `engine.features` and
@@ -37,7 +38,8 @@ such as `check_freshness` suggests a check that never runs.
   is left are mentions in the archive, in old worklog records and in `docs/TESTED_SURFACE_MAP.md`, a generated
   page.
 - Every module of `engine`, `data`, `utils` and `config` imports: 77 of 77.
-- The fast lane before and after, and the ranked table of a made-up universe, are in the pull request.
+- The pull request gives the results of the fast lane before and after, and says that the ranked table of a made-up
+  universe is identical. The table itself is not there.
 
 ## Unresolved / handoff
 

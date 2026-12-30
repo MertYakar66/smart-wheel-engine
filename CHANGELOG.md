@@ -41,7 +41,7 @@ were. `archive/README.md` lists the groups and says how to read a removed file f
 
 ## 2026-12-23 — clean-up package 3: code nothing calls (desktop)
 
-**Removed** — 72 functions and classes with no caller in `data/` and `engine/` (outside the three core files);
+**Removed** — 72 functions and classes in `data/` and `engine/` that no code left there calls (outside the three core files);
 three parameters no function read (`opportunity_zone`, `strike_pct`, `proposed_trade`); two tests that
 checked nothing else.
 

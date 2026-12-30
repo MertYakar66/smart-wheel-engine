@@ -240,7 +240,7 @@ the desktop data root and is not tracked (DECISIONS.md D31, untracked 2026-09-23
 
 | File | Purpose |
 |---|---|
-| `data/__init__.py` | Package re-export hub for the data layer. |
+| `data/__init__.py` | Docstring only: names the data layer's modules; import from the module itself. |
 | `data/bloomberg.py` | `BloombergConnector` — live Bloomberg Terminal connector via `blpapi` or Excel COM. |
 | `data/bloomberg_import.py` | One-shot Bloomberg OHLCV CSV loader plus per-ticker feature computation. |
 | `data/bloomberg_loader.py` | Per-ticker Bloomberg CSV parsers with column normalization. |
@@ -407,12 +407,12 @@ OHLCV / option-chain fixtures live under the data root, listed in
 | `engine/data_integration.py` | Loads Bloomberg earnings/dividend/treasury CSVs into calendar objects; resolves the risk-free rate. |
 | `engine/contracts.py` | Protocol/contract definitions and validators for the pricer/risk/stress interfaces. |
 | `engine/policy_config.py` | `TradingPolicyConfig` — centralized runtime policy knobs with JSON load/save. |
-| `engine/external_data/__init__.py` | Subpackage init re-exporting the four free-data adapters. |
+| `engine/external_data/__init__.py` | Docstring only: names the four free-data adapters; import from the adapter module itself. |
 | `engine/external_data/fred_adapter.py` | `FREDAdapter` — FRED economic series and a derived credit-stress regime. |
 | `engine/external_data/cboe_adapter.py` | `CBOEAdapter` — VIX-family / SKEW / MOVE index closes from free endpoints. |
 | `engine/external_data/edgar_adapter.py` | `EDGARAdapter` — SEC EDGAR Form 4 / 13F / short-interest data. |
 | `engine/external_data/yfinance_adapter.py` | `YFinanceAdapter` — cross-asset (DXY, oil, gold, sector ETF) data. |
-| `engine/features/__init__.py` | Re-exports the nine feature classes (package moved from `src/features/` on 2026-09-17). |
+| `engine/features/__init__.py` | Docstring only: names the nine feature modules (package moved from `src/features/` on 2026-09-17); import from the module itself. |
 | `engine/features/technical.py` | `TechnicalFeatures` — SMA/EMA/RSI/MACD/Bollinger/ATR/Hurst indicators. |
 | `engine/features/volatility.py` | `VolatilityFeatures` — realised-vol estimators and IV rank/percentile. |
 | `engine/paths.py` | The data root: `SWE_DATA_ROOT` re-roots `data/`, `data_raw/`, `data_processed/` (unset → unchanged legacy paths); the narrower `SWE_*_DIR` overrides keep winning (D31). |
@@ -751,7 +751,7 @@ Nothing under `staging/` is read by the engine or connector.
 
 | File | Purpose |
 |---|---|
-| `utils/__init__.py` | Re-exports the validation, dates, logging and metadata helpers. |
+| `utils/__init__.py` | Docstring only; import from the module itself. |
 | `utils/data_validation.py` | Option/OHLCV validation, IV normalization, liquidity filtering. Live — consumed by `data/bloomberg_loader.py`. |
 | `utils/dates.py` | Trading-day calendar, date normalization, DTE conversions. Dormant — no importers. |
 | `utils/health.py` | `HealthChecker` — Kubernetes-style liveness/readiness checks. Test-only consumer (`tests/test_infrastructure.py`). |

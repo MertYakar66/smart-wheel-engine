@@ -40,8 +40,10 @@ there. One file broke on Windows because it wrote its fixtures in the PC's own t
   bonus that was never added, a wait 59 seconds too short, one bound in place of two, and candidates lost before the
   EV floor. Each now names the exact result. Three neighbours with the same weakness (the volatility loader, the 1.30
   and the 0.70 multiplier) are repaired too. The EV-floor check runs on a made-up market, so it needs no data. An
-  expected refusal must give its own reason; for a missing interest rate, "rate" alone is not enough, and a control
-  test holds that.
+  expected refusal counts only by its exact gate name (`stale_iv`, `risk_free_rate`) or by the engine's own drop for a
+  missing implied volatility. A list of words can always be met by another sentence. Refused by anything else is a
+  plain failure, not an expected one; a control test holds that. The two gate names are proposals: no such gate
+  exists yet.
 
 ## Evidence
 

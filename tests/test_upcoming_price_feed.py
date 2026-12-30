@@ -11,10 +11,10 @@ rotated one is expected) through ``MarketDataConnector`` and the real puts
 ranker. Builders: ``tests/test_upcoming_fixtures.py``.
 
 ``xfail(strict=True)`` marks a defect or a planned change at ``f81f8e7``
-(2026-11-24); each marker comes off with its fix. A refusal counts only with
-its own reason, so a drop for something else cannot satisfy one. Two of them
-are planned changes, not reading errors: the engine sees that the data is stale
-or missing, and then falls back. They are
+(2026-11-24); each marker comes off with its fix. A refusal counts only by
+its exact gate or drop, so a rejection for something else cannot satisfy one. Two
+of them are planned changes, not reading errors: the engine sees that the data is
+stale or missing, and then falls back. They are
 D40 point 12's own words for what lands "before the first live rank on new
 data": "A name on stale implied volatility drops, with a reason, rather than use
 the snapshot" and "A refusal in place of the 5% rate fallback". The dated-``as_of``
@@ -24,8 +24,6 @@ case of the snapshot-IV fallback is already pinned by
 
 from __future__ import annotations
 
-import re
-
 import pandas as pd
 import pytest
 
@@ -33,7 +31,6 @@ from engine.data_connector import MarketDataConnector
 from tests.test_upcoming_fixtures import (
     TICKER,
     bars,
-    drop_reasons,
     drops_for,
     fundamentals,
     isolate_data_root,
@@ -45,19 +42,21 @@ from tests.test_upcoming_fixtures import (
 )
 
 _KEY = ("spot", "strike", "premium", "iv", "ev_dollars", "prob_profit")
-_NAMES_IV = re.compile(r"\biv\b|implied vol")
+# What the engine writes today when a name has no usable implied volatility.
+_NO_IV_TODAY = ("data", "IV missing or non-positive")
 
 
-def _refused_for_no_rate(out: pd.DataFrame) -> bool:
-    """One drop, and its reason says that the risk-free or Treasury rate is missing.
+def _check_refusal(out: pd.DataFrame, gate: str) -> None:
+    """The name is refused, once, by exactly this gate.
 
-    "Rate" alone is not enough: a rate limit or a dividend rate is another matter."""
-    if len(drops_for(out)) != 1:
-        return False
-    why = drop_reasons(out)
-    names_it = re.search(r"risk[- ]free|treasury", why)
-    says_missing = re.search(r"\b(no|not|missing|unknown|unavailable)\b", why)
-    return bool(names_it and says_missing)
+    Still priced is an ``AssertionError``: the rule is not built, the expected failure.
+    Refused by anything else is a plain failure, not an expected one, so it shows. The
+    gate is compared as a whole; words in a reason can always be met by another sentence.
+    No such gate exists yet: whoever builds the rule uses the name or changes it here."""
+    assert len(out) == 0, f"still priced: iv={out.iloc[0]['iv']}"
+    gates = [d.get("gate") for d in drops_for(out)]
+    if gates != [gate]:
+        pytest.fail(f"refused by {gates}, not by {gate!r} alone: {drops_for(out)}")
 
 
 @pytest.fixture
@@ -241,9 +240,11 @@ def test_a_live_rank_never_prices_with_realized_vol_in_place_of_implied(folder):
     )
     out = rank(market, live=True)
     if len(out):
-        assert out.iloc[0]["iv"] != pytest.approx(0.15), "priced with realized vol (15%)"
+        assert out.iloc[0]["iv"] == pytest.approx(0.40), "not priced with its implied vol"
     else:
-        assert _NAMES_IV.search(drop_reasons(out)), "dropped, but not for its implied volatility"
+        dropped = [(d.get("gate"), d.get("reason")) for d in drops_for(out)]
+        if dropped != [_NO_IV_TODAY]:
+            pytest.fail(f"refused by {dropped}, not for its implied volatility alone")
 
 
 def test_a_live_rank_prices_with_the_implied_series_when_it_is_in_percent(folder):
@@ -280,9 +281,7 @@ def test_a_live_rank_drops_a_name_on_stale_implied_vol(folder):
         fund=fundamentals(iv=25.0),
     )
     out = rank(market, live=True)
-    assert len(out) == 0, f"priced with iv={out.iloc[0]['iv'] if len(out) else None}"
-    why = drop_reasons(out)
-    assert _NAMES_IV.search(why) and "stale" in why, f"dropped for another reason: {why!r}"
+    _check_refusal(out, "stale_iv")
 
 
 @pytest.mark.xfail(
@@ -297,29 +296,25 @@ def test_a_live_rank_drops_a_name_on_stale_implied_vol(folder):
 def test_a_live_rank_refuses_when_no_rate_is_known(folder):
     live = last_business_day()
     out = rank(write_market(folder, end=live, with_treasury=False), live=True)
-    assert len(out) == 0, "priced with the 5% fallback rate"
-    assert _refused_for_no_rate(out), f"refused for another reason: {drop_reasons(out)!r}"
+    _check_refusal(out, "risk_free_rate")
 
 
-def test_only_a_missing_risk_free_rate_counts_as_that_refusal():
-    """The control for the refusal above: an unrelated rejection does not satisfy it."""
+def test_only_the_exact_gate_counts_as_a_planned_refusal():
+    """The control for the two refusals: another rejection is a plain failure."""
 
-    def refused(*reasons: str) -> bool:
+    def refused_by(*gates: str) -> pd.DataFrame:
         out = pd.DataFrame()
-        out.attrs["drops"] = [{"ticker": TICKER, "gate": "data", "reason": r} for r in reasons]
-        return _refused_for_no_rate(out)
+        why = "missing IV, risk-free rate available"  # words that fit, about something else
+        out.attrs["drops"] = [{"ticker": TICKER, "gate": g, "reason": why} for g in gates]
+        return out
 
-    assert refused("no risk-free rate for this date")
-    assert refused("Treasury yield missing")
-    for other in (
-        "rate limit exceeded",
-        "dividend rate missing",
-        "Treasury feed: rate limit exceeded",
-        "history too short",
-    ):
-        assert not refused(other), other
-    assert not refused()
-    assert not refused("no risk-free rate for this date", "history too short")
+    for gate in ("stale_iv", "risk_free_rate"):
+        _check_refusal(refused_by(gate), gate)
+        for other in ((), ("data",), ("event",), (gate, "data"), (gate, gate)):
+            with pytest.raises(pytest.fail.Exception, match="refused by"):
+                _check_refusal(refused_by(*other), gate)
+        with pytest.raises(AssertionError, match="still priced"):
+            _check_refusal(pd.DataFrame({"iv": [0.25]}), gate)
 
 
 def test_a_live_rank_with_a_rate_file_prices(folder):

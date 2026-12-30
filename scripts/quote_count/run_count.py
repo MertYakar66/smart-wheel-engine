@@ -40,52 +40,74 @@ def conn():
     return CONN
 
 
-def inputs(ticker: str) -> pd.DataFrame:
-    """Per trading day what the engine knows: close, volatility (at most 30 days old), rate, dividend yield."""
-    c = conn()
+def inputs(c, ticker: str, days: pd.DatetimeIndex | None = None) -> pd.DataFrame:
+    """Per trading day what the engine knew on that day, from the engine's own functions.
+
+    s: close; n: days of history so far; iv, r, div: volatility, rate and dividend yield. The last three are
+    filled only for ``days``, because each is asked with that very day as the limit, as the rankers do.
+    """
+    from engine.wheel_runner import _resolve_pit_atm_iv
+
     px = c.get_ohlcv(ticker)
     if px is None or px.empty:
-        return pd.DataFrame(
-            columns=["s", "n", "iv", "r", "div"], index=pd.DatetimeIndex([]), dtype=float
-        )
+        cols = ["s", "n", "iv", "r", "div"]
+        return pd.DataFrame(columns=cols, index=pd.DatetimeIndex([]), dtype=float)
     px = px[~px.index.duplicated(keep="last")].sort_index()
     out = pd.DataFrame(
         {"s": px["close"].astype(float), "n": np.arange(1, len(px) + 1)}, index=px.index
     )
-    h = c.get_iv_history(ticker)
-    iv = (
-        h[["hist_put_imp_vol", "hist_call_imp_vol"]].mean(axis=1)
-        if len(h)
-        else pd.Series(dtype=float)
-    )
-    iv = iv.where(iv <= 3.0, iv / 100.0)
-    iv = iv.where((iv > 0) & (iv <= 5))
-    iv = iv[~iv.index.duplicated(keep="last")]
-    out["iv"] = (
-        iv.reindex(out.index, method="ffill", tolerance=pd.Timedelta(days=30))
-        if len(iv)
-        else np.nan
-    )
-    out["r"] = [c.get_risk_free_rate(d.date().isoformat()) for d in out.index]
-    month, div = out.index.to_period("M"), {}
-    for m in month.unique():
-        v = (c.get_fundamentals(ticker, as_of=m.end_time.date().isoformat()) or {}).get(
-            "dividend_yield"
-        ) or 0.0
-        v = float(v) / 100.0
-        div[m] = v if np.isfinite(v) and 0 <= v <= 0.30 else 0.0
-    out["div"] = [div[m] for m in month]
+    out["iv"] = out["r"] = out["div"] = np.nan
+    ask = out.index if days is None else out.index.intersection(days)
+    got = []
+    for d in ask:
+        day = d.date().isoformat()
+        f = c.get_fundamentals(ticker, as_of=day) or {}
+        iv = _resolve_pit_atm_iv(c, ticker, day)
+        if iv is None:  # the ranker's own way back: the volatility in the fundamentals
+            raw = f.get("implied_vol_atm")
+            raw = f.get("volatility_30d") if raw is None or pd.isna(raw) else raw
+            iv = 0.0 if raw is None or pd.isna(raw) else float(raw)
+            iv = iv / 100.0 if iv > 3.0 else iv
+        r = c.get_risk_free_rate(day)
+        r = 0.05 if r is None or pd.isna(r) else float(r)
+        r = r / 100.0 if r > 1.0 else r
+        v = float(f.get("dividend_yield", 0.0) or 0.0) / 100.0
+        got.append(
+            (
+                iv if 0 < iv <= 5 else np.nan,
+                r if 0.0 <= r <= 0.25 else 0.05,
+                v if np.isfinite(v) and 0 <= v <= 0.30 else 0.0,
+            )
+        )
+    if got:
+        out.loc[ask, ["iv", "r", "div"]] = got
     return out
+
+
+def asked_strike(
+    right: str, s: float, iv: float, r: float, div: float, dte: int, delta: float
+) -> float | None:
+    """The strike the engine asks for: its own solver, rounded to half a dollar, out of the money."""
+    from engine.wheel_tracker import _solve_call_strike, _solve_put_strike
+
+    solve = _solve_put_strike if right == "put" else _solve_call_strike
+    k = solve(s, max(dte, 1) / 365.0, r, div, iv, delta)
+    if k is None:
+        return None
+    k = round(k * 2) / 2
+    return k if (0 < k < s if right == "put" else k > s) else None
 
 
 def one(ticker: str) -> dict:
     t0 = time.time()
     raw = conn()._load_option_premium(ticker)[
-        ["date", "expiration", "strike", "right", "bid", "ask", "mid"]
+        ["date", "expiration", "dte", "strike", "right", "bid", "ask", "mid"]
     ]
     q = cq.prepare(raw)
     conn()._option_premium_cache.clear()
-    x = inputs(ticker)
+    x = inputs(conn(), ticker, days=pd.DatetimeIndex([]))
+    enough = x.index[(x["n"] >= 504) & (x.index >= q["date"].min()) & (x.index <= q["date"].max())]
+    x = inputs(conn(), ticker, days=enough)
     f = cq.classify(q, x["s"])
     row = {"ticker": ticker, "quotes": len(q), "first": q["date"].min(), "last": q["date"].max()}
     row |= {k: int(f[k].sum()) for k in f}
@@ -108,10 +130,7 @@ def one(ticker: str) -> dict:
         row["quotes_on_days_without_trading"] = int(
             (f["no_stock_price"] & q["date"].between(x.index.min(), x.index.max())).sum()
         )
-    row["days_not_comparable"] = int(
-        by_day["scale_off"].isna().sum()
-        + (by_day["options_say"].isna() | by_day["close"].isna()).sum()
-    )
+    row["days_not_comparable"] = int((~by_day["comparable"]).sum())
     row["days"], row["days_scale_off"] = len(by_day), int(by_day["scale_off"].sum())
     off = q["date"].map(by_day["scale_off"]).fillna(False).to_numpy(bool)
     row["certain_or_suspicious_on_scale_off_days"] = int((flagged & off).sum())
@@ -132,22 +151,27 @@ def one(ticker: str) -> dict:
 
     # The quotes the engine would really take.
     pk, used, asked = cq.Picker(q), [], dict.fromkeys([g[0] for g in GRID], 0)
-    x = x[(x["n"] >= 504) & x["iv"].notna()]
-    x = x[(x.index >= q["date"].min()) & (x.index <= q["date"].max())]
+    x = x[x.index.isin(enough) & x["iv"].notna()]
     for day, s, iv, r, div in zip(x.index, x["s"], x["iv"], x["r"], x["div"], strict=True):
-        d64 = np.datetime64(day, "D")
+        known: dict[tuple, tuple] = {}  # the same question comes up in more than one use
         for name, right, dte, deltas in GRID:
             for delta in deltas:
-                k = cq.strike_for(right, s, iv, r, div, dte, delta)
-                if k is None:
-                    continue
-                asked[name] += 1
-                i = pk.pick(d64, dte, right, k)
+                if (right, dte, delta) not in known:
+                    k = asked_strike(right, s, iv, r, div, dte, delta)
+                    i = None if k is None else pk.pick(day, dte, right, k)
+                    known[right, dte, delta] = (k, i)
+                k, i = known[right, dte, delta]
+                asked[name] += k is not None
                 if i is not None:
                     used.append((name, day, dte, delta, k, i))
     u = pd.DataFrame(used, columns=["use", "day", "dte", "delta", "asked_strike", "i"])
     g = pd.concat(
-        [u, q.iloc[u["i"]].reset_index(drop=True), f.iloc[u["i"]].reset_index(drop=True)], axis=1
+        [
+            u,
+            q.drop(columns="dte").iloc[u["i"]].reset_index(drop=True),
+            f.iloc[u["i"]].reset_index(drop=True),
+        ],
+        axis=1,
     )
     g["scale_off"] = off[u["i"]]
     g.insert(0, "ticker", ticker)

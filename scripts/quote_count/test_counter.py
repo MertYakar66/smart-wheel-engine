@@ -104,7 +104,7 @@ extra = {
     "the same contract twice, other price": found(both)
     == {"twice_other_price": [("put", 90.0)] * 2},
     "the same contract twice, same price": found(same) == {"twice_same_price": [("put", 90.0)] * 2},
-    "stored middle is not the middle": list(found(off)) == ["mid_not_middle"],
+    "stored middle is not the middle": found(off) == {"mid_not_middle": [("put", 75.0)]},
     "no stock price: said so, not judged": set(found(clean(), None)) == {"no_stock_price"},
     "a whole list in cents: every quote of it": len(found(whole)["chain_off"]) == len(whole) == 26,
     "one bad quote does not condemn its list": "chain_off"
@@ -117,6 +117,31 @@ days = pd.bdate_range("2024-02-26", periods=6)
 six = cq.prepare(pd.concat([clean(day=d) for d in days]))
 closes = pd.Series([S, S / 4, S / 1.05, S / 1.02, S * 2, np.nan], index=days)
 scale = cq.scale_by_day(six, closes)["scale_off"].tolist()
+
+# From Codex's first review (#630, message 10).
+gone = clean()
+gone.loc[gone["strike"] == 90.0, "mid"] = np.nan  # finite bid and ask, stored middle missing
+extra["a missing middle is marked"] = found(gone) == {
+    "value_missing": [("call", 90.0), ("put", 90.0)]
+}
+only = gone[gone["strike"] == 90.0]
+extra["a day with only a missing middle has no answer, and does not stop the count"] = (
+    cq.scale_by_day(only, pd.Series({DAY: S}))[["comparable", "scale_off"]].iloc[0].tolist()
+    == [False, False]
+)
+pair = pd.DataFrame(
+    [(DAY, EXP, 100.0, r, m) for r, m in (("call", 3.0), ("put", 3.0))],
+    columns=["date", "expiration", "strike", "right", "mid"],
+)
+edge = [
+    bool(cq.scale_by_day(pair.assign(strike=k), pd.Series({DAY: 100.0}))["scale_off"].iloc[0])
+    for k in (97.0, 103.0, 96.99, 103.01)
+]
+extra["scale: exactly 3% apart is not marked, a cent more is"] = edge == [False, False, True, True]
+extra["premiums in cents: the list is marked, the scale of the strikes is not"] = (
+    len(found(whole)["chain_off"]) == 26
+    and not cq.scale_by_day(cq.prepare(whole), pd.Series({DAY: S}))["scale_off"].iloc[0]
+)
 extra["scale: 4 times, 5% and half are found; right, 2% and no price are not"] = scale == [
     False,
     True,
@@ -169,7 +194,7 @@ if len(sys.argv) > 1:
             conn, "ZZ", day.date() + timedelta(days=dte), strike, right, day.date().isoformat(),
             spot_date=day, dte_target=dte,
         )  # fmt: skip
-        i = picker.pick(np.datetime64(day, "D"), dte, right, strike)
+        i = picker.pick(day, dte, right, strike)
         none += e is None
         same_pick += (e is None and i is None) or (
             e is not None and i is not None
@@ -180,6 +205,88 @@ if len(sys.argv) > 1:
     print(
         "ok  " if good else "BAD ",
         f"the copy picks as the engine does: {same_pick} of {tries} ({none} times no quote)",
+    )
+
+    # The cases Codex found, each through the engine's own function and through the copy.
+    base = clean(pd.Timestamp("2024-03-01"), pd.Timestamp("2024-04-05"))
+    base = base[(base["right"] == "call") & base["strike"].between(100, 110)]
+    base["dte"] = 35
+    for c in OPTION_PREMIUM_COLUMNS:
+        if c not in base:
+            base[c] = 0.0
+    odd = base.copy()
+    odd.loc[odd["strike"] == 110.0, "strike"] = np.nan
+    ended = pd.concat([base, base.assign(expiration=pd.NaT)])
+    cases = {
+        "plain": (base, True),
+        "stored days 46 for a target of 35": (base.assign(dte=46), False),
+        "stored days 45": (base.assign(dte=45), True),
+        'the label "C"': (base.assign(right="C"), False),
+        "an expiration at 16:00": (
+            base.assign(expiration=base["expiration"] + pd.Timedelta(hours=16)),
+            False,
+        ),
+        "a date at 16:00": (base.assign(date=base["date"] + pd.Timedelta(hours=16)), False),
+        "a missing strike beside the right one": (odd, True),
+        "every strike missing": (base.assign(strike=np.nan), False),
+        "an expiration missing": (ended, True),
+        "a missing middle": (base.assign(mid=np.nan), False),
+    }
+    for name, (frame, takes) in cases.items():
+        conn._option_premium_cache["ZZ"] = frame[list(OPTION_PREMIUM_COLUMNS)].reset_index(
+            drop=True
+        )
+        e = _resolve_real_premium(
+            conn, "ZZ", pd.Timestamp("2024-04-05").date(), 105.0, "call", "2024-03-01",
+            spot_date=pd.Timestamp("2024-03-01"), dte_target=35,
+        )  # fmt: skip
+        frame = cq.prepare(frame)
+        i = cq.Picker(frame).pick(pd.Timestamp("2024-03-01"), 35, "call", 105.0)
+        good = (e is not None) == (i is not None) == takes and (
+            i is None or frame["strike"][i] == e["strike"] == 105.0
+        )
+        bad += not good
+        print(
+            "ok  " if good else "BAD ",
+            "engine and copy agree:",
+            name,
+            "" if good else f"engine {e}, copy {i}",
+        )
+
+    # What the engine knew on a day: a dividend that comes later must not count earlier.
+    out = tempfile.mkdtemp()
+    sys.argv = ["run_count.py", sys.argv[1], str(folder), out]
+    import run_count as rc
+
+    class Known:
+        """Three days of a made-up stock; the dividend yield goes from 0 to 4 percent on the third."""
+
+        days = pd.DatetimeIndex(["2024-03-13", "2024-03-14", "2024-03-15"])
+
+        def get_ohlcv(self, ticker):
+            return pd.DataFrame({"close": 100.0}, index=self.days)
+
+        def get_iv_history(self, ticker, end_date=None):
+            v = pd.DataFrame({"hist_put_imp_vol": 25.0, "hist_call_imp_vol": 25.0}, index=self.days)
+            return v[:end_date]
+
+        def get_risk_free_rate(self, as_of):
+            return 0.04
+
+        def get_fundamentals(self, ticker, as_of=None):
+            return {"dividend_yield": 4.0 if as_of >= "2024-03-15" else 0.0}
+
+    x = rc.inputs(Known(), "ZZ")
+    asked = [rc.asked_strike("put", v.s, v.iv, v.r, v["div"], 35, 0.25) for _, v in x.iterrows()]
+    good = x["div"].tolist() == [0.0, 0.0, 0.04] and asked == [95.5, 95.5, 95.0]
+    good &= (
+        rc.asked_strike("put", 90.86, 0.25, 0.04, 0.01, 35, 0.25) == 86.5
+    )  # the engine's own rounding
+    bad += not good
+    print(
+        "ok  " if good else "BAD ",
+        "each day uses only what was known then",
+        "" if good else f"{x} {asked}",
     )
 print("ALL GOOD" if not bad else f"{bad} BAD")
 sys.exit(bool(bad))

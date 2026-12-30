@@ -2,7 +2,8 @@
 
 Two parts:
   classify()  marks each stored quote with the kinds of fault it shows (no engine code, no model);
-  Picker      repeats the engine's choice of a stored quote for one stock, day, horizon and strike.
+  Picker      repeats the engine's choice of a stored quote for one stock, day, horizon and strike
+              (_resolve_real_premium in engine/wheel_runner.py and the two connector calls it makes).
 
 The engine works in split-adjusted prices, so quotes reach classify() as the engine loads them.
 """
@@ -11,7 +12,6 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-from scipy.stats import norm
 
 ABS_TOL = 0.10  # dollars
 REL_TOL = 0.005  # share of the stock price; the larger of the two is the tolerance
@@ -61,14 +61,15 @@ def classify(q: pd.DataFrame, close: pd.Series | None) -> pd.DataFrame:
     tol = np.maximum(ABS_TOL, REL_TOL * s)
     f: dict[str, np.ndarray] = {}
     with np.errstate(invalid="ignore", divide="ignore"):
-        f["value_missing"] = np.isnan(bid) | np.isnan(ask) | np.isnan(strike)
+        stored = q["mid"].to_numpy(float) if "mid" in q else mid
+        f["value_missing"] = ~(
+            np.isfinite(bid) & np.isfinite(ask) & np.isfinite(strike) & np.isfinite(stored)
+        )
         f["bid_above_ask"] = (bid > ask) & (ask > 0)
         f["negative"] = (bid < 0) | (ask < 0)
         f["ask_missing"] = (bid > 0) & ((ask == 0) | np.isnan(ask))
         f["put_above_strike"] = put & (mid > strike)
-        f["mid_not_middle"] = (
-            np.abs(q["mid"].to_numpy(float) - mid) > 0.006 if "mid" in q else np.zeros(len(q), bool)
-        )
+        f["mid_not_middle"] = np.abs(stored - mid) > 0.006
         f["call_above_stock"] = ~put & (mid > s + tol)
         inner = np.where(put, strike - s, s - strike)
         f["below_intrinsic"] = mid < np.maximum(inner, 0.0) - tol
@@ -113,8 +114,15 @@ def implied_stock_price(q: pd.DataFrame) -> pd.Series:
     """The stock price the options themselves show each day: strike + call - put where the two are closest.
 
     Interest and dividends over at most 45 days are left out; they move the result by about half a percent.
+    It is a check of the scale of strikes, not of premiums: where call and put are equal, a wrong unit of both
+    cancels out. A list whose premiums are in cents is found by ``chain_off``.
+    A pair with a missing price is left out. A day without a usable pair has no answer.
     """
-    near = q[(q["expiration"] - q["date"]).dt.days.between(7, 45)]
+    near = q[
+        (q["expiration"] - q["date"]).dt.days.between(7, 45)
+        & np.isfinite(q["mid"])
+        & np.isfinite(q["strike"])
+    ]
     c, p = (
         near[near["right"] == r][["date", "expiration", "strike", "mid"]] for r in ("call", "put")
     )
@@ -128,62 +136,67 @@ def implied_stock_price(q: pd.DataFrame) -> pd.Series:
 
 
 def scale_by_day(q: pd.DataFrame, close: pd.Series) -> pd.DataFrame:
-    """Per day: the close, the stock price the options show, and whether the two are on another scale."""
+    """Per day: the close, the stock price the options show, and whether the two are more than 3% apart.
+
+    ``comparable`` is False when one of the two is missing; ``scale_off`` is then False and means nothing.
+    """
     out = pd.DataFrame(index=pd.DatetimeIndex(sorted(q["date"].unique()), name="date"))
     out["close"], out["options_say"] = (
         close.reindex(out.index),
         implied_stock_price(q).reindex(out.index),
     )
-    out["scale_off"] = (out["options_say"] / out["close"] - 1).abs() > SCALE
+    out["comparable"] = np.isfinite(out["close"]) & np.isfinite(out["options_say"])
+    # In dollars, with a hair of room, so that a gap of exactly 3% is not judged by rounding.
+    out["scale_off"] = (out["options_say"] - out["close"]).abs() > SCALE * out["close"] + 1e-6
     return out
 
 
-def strike_for(
-    right: str, s: float, iv: float, r: float, div: float, dte: int, delta: float
-) -> float | None:
-    """The strike the engine asks for: Black-Scholes delta, rounded to half a dollar, inside its bracket."""
-    t = max(dte, 1) / 365.0
-    x = delta * np.exp(div * t)
-    if not (0 < x < 1) or not (iv > 0 and s > 0):
-        return None
-    d1 = norm.ppf(1.0 - x) if right == "put" else norm.ppf(x)
-    k = s * np.exp((r - div + 0.5 * iv * iv) * t - d1 * iv * np.sqrt(t))
-    lo, hi = (0.5, 0.99) if right == "put" else (1.01, 2.0)
-    if not (lo * s <= k <= hi * s):
-        return None
-    k = round(k * 2) / 2
-    return k if (0 < k < s if right == "put" else k > s) else None
-
-
 class Picker:
-    """The engine's choice in ``_resolve_real_premium``: nearest expiry within 7 days, nearest strike within 3%."""
+    """The engine's choice: nearest expiry within 7 days, then nearest strike within 3%, on the asked day only."""
 
     def __init__(self, q: pd.DataFrame) -> None:
         self.k = q["strike"].to_numpy(float)
         self.mid = q["mid"].to_numpy(float)
-        d, e = q["date"].to_numpy("datetime64[D]"), q["expiration"].to_numpy("datetime64[D]")
-        put = (q["right"] == "put").to_numpy()
-        cut = np.flatnonzero((d[1:] != d[:-1]) | (e[1:] != e[:-1]) | (put[1:] != put[:-1])) + 1
-        a, b = np.concatenate(([0], cut)), np.concatenate((cut, [len(q)]))
-        self.block = (
-            {(d[i], e[i], bool(put[i])): (i, j) for i, j in zip(a, b, strict=True)}
-            if len(q)
-            else {}
+        self.dte = (
+            q["dte"].to_numpy() if "dte" in q else (q["expiration"] - q["date"]).dt.days.to_numpy()
         )
-        first = pd.Series(d).groupby(e).min() if len(q) else pd.Series(dtype="datetime64[ns]")
-        self.exp = first.index.to_numpy("datetime64[D]")
-        self.first = first.to_numpy("datetime64[D]")
+        d, e, r = q["date"], q["expiration"], q["right"].to_numpy(object)
+        dv, ev = d.to_numpy("datetime64[ns]"), e.to_numpy("datetime64[ns]")
+        n = len(q)
+        cut = (
+            np.flatnonzero((dv[1:] != dv[:-1]) | (ev[1:] != ev[:-1]) | (r[1:] != r[:-1])) + 1
+            if n
+            else np.array([], int)
+        )
+        a, b = np.concatenate(([0], cut)), np.concatenate((cut, [n]))
+        # Keys keep the stored time of day and the stored label: the engine compares with midnight and "put" or "call".
+        self.block = {(dv[i], ev[i], r[i]): (i, j) for i, j in zip(a, b, strict=True)} if n else {}
+        first = pd.Series(dv).groupby(ev).min() if n else pd.Series(dtype="datetime64[ns]")
+        first = first[first.index.notna()]
+        self.exp, self.first = (
+            first.index.to_numpy("datetime64[ns]"),
+            first.to_numpy("datetime64[ns]"),
+        )
 
-    def pick(self, day: np.datetime64, dte: int, right: str, strike: float) -> int | None:
+    def pick(self, day, dte: int, right: str, strike: float) -> int | None:
         """Row number of the quote the engine takes, or None when it takes none."""
-        gap = np.abs((self.exp - (day + np.timedelta64(dte, "D"))).astype(int))
-        gap = np.where(self.first <= day, gap, 10**6)
-        if not len(gap) or gap.min() > 7:
+        day = np.datetime64(pd.Timestamp(day).normalize(), "ns")
+        seen = self.first <= day
+        if not seen.any():
             return None
-        span = self.block.get((day, self.exp[int(gap.argmin())], right == "put"))
+        one_day = np.timedelta64(1, "D")
+        gap = np.abs(np.floor((self.exp - (day + dte * one_day)) / one_day))
+        best = int(np.where(seen, gap, np.inf).argmin())
+        if gap[best] > 7:
+            return None
+        midnight = self.exp[best].astype("datetime64[D]").astype("datetime64[ns]")
+        span = self.block.get((day, midnight, right))
         if span is None:
             return None
         diff = np.abs(self.k[span[0] : span[1]] - strike)
-        i = int(diff.argmin())
-        row = span[0] + i
-        return row if diff[i] <= 0.03 * strike and self.mid[row] > 0 else None
+        if np.isnan(diff).all():
+            return None
+        row = span[0] + int(np.nanargmin(diff))
+        if abs(self.k[row] - strike) > 0.03 * strike or not self.mid[row] > 0:
+            return None
+        return row if abs(int(self.dte[row]) - dte) <= 10 else None

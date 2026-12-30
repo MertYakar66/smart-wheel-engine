@@ -22,7 +22,9 @@ engine adjusted them only for rows named "Stock Split". On 15,987 of 293,632 sto
 ## What we tried
 - **One strike per expiry** for the comparison. A list whose premiums are in cents escaped on 0.9% of the days: where
   call and put are equal, a wrong unit of both cancels out. Five strikes find it on every day.
-- **Catching errors inside the check.** Dropped: a silent failure would switch the protection off.
+- **Catching errors inside the check.** Dropped: a silent failure would switch the protection off. Instead the loader
+  reads `dte`, `strike` and `mid` as numbers when a file holds them as text; without that, one such file would have
+  stopped a ranking (found by Codex, #630, message 15). In all 154 stored files they are numbers already.
 
 ## What worked
 - `MarketDataConnector.option_quote_scale` reads the stock price from the quotes: strike + call - put, at the five
@@ -65,15 +67,22 @@ engine adjusted them only for rows named "Stock Split". On 15,987 of 293,632 sto
 - **The check judges the day's list, not the single contract.** GILD on 2021-03-15, call 67.5 for 2021-04-01: bid 0.11,
   ask 2.30, stored at 1.205, while two weeks more cost 0.605. The list fits, so the quote is used, and it stands in the
   new top ten.
-- **Doubled option prices with right strikes can pass:** 7 of 9 sound lists did, tried at twice the price. The check is
-  one of scale against the stock. No such error was found in the seven days.
+- **Wrong option prices with right strikes can pass.** The check compares the scale with the stock. Tried on the 279,415
+  stock-days within 3%, with every option price multiplied: by 2, 83% pass; by 10, 1.5%; by 100, none; by 0.01, 83%.
+  On a list with very dense strikes (4,000 dollars, strikes one dollar apart) even a factor of 100 would pass.
+  The stored data shows no such error: call minus put must fall by one dollar per dollar of strike, and over the 15
+  strikes nearest the money it falls by at most 1.32. On 64 days it falls by 0.36 to 0.67, unevenly from strike to
+  strike, so not by one factor. A test of that slope would find such errors; it belongs before any new data feed.
+- **Interest and dividends are not taken out.** The highest interest rate in the stored data, 5.49%, moves the price the
+  options show by 0.67% in 45 days. From about 24% interest a sound list would be refused.
 
 ## How we fixed it
 See "What worked". A refused quote leaves the calculated price that is used when there is no quote. An expected value can
 fall or rise by that, and every candidate still goes through `EVEngine.evaluate`.
 
 ## Evidence
-- `tests/test_option_quote_scale.py`: 56 tests, no data needed. 45 of them fail on the old engine.
+- `tests/test_option_quote_scale.py`: 63 tests, no data needed. With only the 3% limit switched off, 33 of them fail. On the
+  old engine all fail, because they look at the new columns and functions.
 - Seven past days, 154 stocks, old engine against new: in the ten best covered calls a price on a wrong scale held 60 of 70
   places, now none; in the ten best strangles 26 of 70, now none. Highest EV among the ten covered calls on 2024-05-15:
   $20,529 before, $246 after; on 2026-03-16: $21,765 before, $766 after. The ten best puts are unchanged on every day.

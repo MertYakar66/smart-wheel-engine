@@ -164,6 +164,20 @@ def test_a_quote_that_fits_is_used(kind, scale, conn):
         assert set(ranked[f"{leg}premium"]) <= held
 
 
+@KINDS
+@pytest.mark.parametrize("scale", [1.0, 2.0])
+def test_numbers_stored_as_text_are_read_as_numbers(kind, scale, conn):
+    quotes = _quotes(scale=scale)
+    expected = _rank(kind, conn(quotes))
+    text = quotes.astype({"dte": str, "strike": str, "mid": str})
+    pd.testing.assert_frame_equal(_rank(kind, conn(text)), expected)
+
+
+def test_text_that_is_no_number_does_not_stop_a_ranking(conn):
+    ranked = _rank("put", conn(_quotes().assign(dte="unknown")))
+    assert len(ranked) and set(ranked["premium_check"]) == {"none"}
+
+
 def test_a_quote_that_cannot_be_compared_is_used_and_says_so(conn):
     ranked = _rank("put", conn(_quotes(sides=("put",))))
     assert set(ranked["premium_source"]) == {"market_mid"}

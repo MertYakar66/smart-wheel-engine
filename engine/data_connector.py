@@ -1144,6 +1144,11 @@ class MarketDataConnector:
         for _dc in ("date", "expiration"):
             if _dc in df.columns and not pd.api.types.is_datetime64_any_dtype(df[_dc]):
                 df[_dc] = pd.to_datetime(df[_dc], errors="coerce")
+        # The same for the numbers ``option_quote_scale`` calculates with: a file that
+        # holds them as text must not stop a ranking.
+        for _nc in ("dte", "strike", "mid"):
+            if not pd.api.types.is_numeric_dtype(df[_nc]):
+                df[_nc] = pd.to_numeric(df[_nc], errors="coerce")
         # Back-adjust RAW larder strikes/premiums into the engine's split-adjusted
         # frame (the larder is unadjusted; Bloomberg OHLCV is split-adjusted).
         df = self._split_adjust_option_premium(df, t)

@@ -14,6 +14,11 @@ Format: `Added` / `Changed` / `Fixed` / `Deprecated` / `Docs` /
 
 ---
 
+## 2026-12-30 — the close after #636 (desktop)
+
+**Docs** — `PROJECT_STATE.md`: `main` at `d0b3e3a`; #636's removal recorded under Done with its checks. The worklog fragment
+for #636 is marked merged.
+
 ## 2026-12-30 — the close after #634 (desktop)
 
 **Docs** — `PROJECT_STATE.md`: `main` at `c46980f`; #634's tests recorded under Done with their checks; #623's record of

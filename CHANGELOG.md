@@ -14,6 +14,13 @@ Format: `Added` / `Changed` / `Fixed` / `Deprecated` / `Docs` /
 
 ---
 
+## 2026-12-30 — the close after #634 (desktop)
+
+**Docs** — `PROJECT_STATE.md`: `main` at `c46980f`; #634's tests recorded under Done with their checks; #623's record of
+the dashboard's install comes in. `docs/deadlines.md`: the dashboard's row is closed; three open points are named: the
+14 stocks whose stored option prices do not fit the stock price, three short price histories, and Berkshire's option
+prices, which the engine never finds. The worklog fragments for #634 and #623 are marked merged.
+
 ## 2026-12-30 — the close after #628 (desktop)
 
 **Docs** — `PROJECT_STATE.md`: `main` at `6714aee`; #628's guard recorded under Done with its checks and what is open

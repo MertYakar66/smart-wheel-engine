@@ -2,9 +2,9 @@
 id: dashboard-install
 title: The desktop install of next 16.4.6
 kind: fix
-status: in-flight
+status: merged
 terminal: desktop
-pr:
+pr: 623
 decisions: []
 date: 2026-12-04
 headline: the desktop's main clone moves forward to main and its dashboard packages are installed again from the lock file, without install scripts; next is 16.4.6, the carried better-sqlite3 binary loads, and the type check, the lint and the build pass there; the dashboard was not started

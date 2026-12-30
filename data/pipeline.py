@@ -28,7 +28,6 @@ Usage:
 
 import logging
 from dataclasses import dataclass
-from datetime import date
 
 import numpy as np
 import pandas as pd
@@ -38,11 +37,9 @@ from engine import paths
 from .bloomberg_loader import (
     BLOOMBERG_DIR,
     build_sector_map,
-    compute_earnings_features,
     compute_iv_rank,
     get_annual_dividend_yield,
     get_current_risk_free_rate,
-    get_upcoming_dividends,
     load_all_dividends,
     load_all_earnings,
     load_all_iv_history,
@@ -438,15 +435,6 @@ class DataPipeline:
 
         return float(df.iloc[-1]["Close"])
 
-    def get_all_spot_prices(self, as_of: str | None = None) -> dict[str, float]:
-        """Get spot prices for all loaded tickers."""
-        prices = {}
-        for ticker in self._ohlcv:
-            price = self.get_spot_price(ticker, as_of)
-            if price is not None:
-                prices[ticker] = price
-        return prices
-
     def get_options(self, ticker: str, min_dte: int = 0, max_dte: int = 999) -> pd.DataFrame | None:
         """
         Get option chain for a ticker, optionally filtered by DTE.
@@ -465,44 +453,9 @@ class DataPipeline:
 
         return df
 
-    def get_all_options(self) -> pd.DataFrame:
-        """Get all option chains concatenated."""
-        if not self._options:
-            return pd.DataFrame()
-        return pd.concat(self._options.values(), ignore_index=True)
-
     def get_earnings(self, ticker: str) -> pd.DataFrame | None:
         """Get earnings history for a ticker."""
         return self._earnings.get(ticker)
-
-    def get_next_earnings_date(self, ticker: str) -> date | None:
-        """Get the next upcoming earnings date for a ticker."""
-        df = self._earnings.get(ticker)
-        if df is None or df.empty:
-            return None
-
-        today = pd.Timestamp.now()
-        future = df[df["earnings_date"] >= today]
-        if future.empty:
-            return None
-
-        return future.iloc[0]["earnings_date"].date()
-
-    def get_earnings_features(self, ticker: str) -> dict | None:
-        """
-        Get computed earnings features (the research ml/earnings_model.py
-        consumer was removed 2026-09-17; the frame is still produced).
-
-        Returns dict compatible with EarningsFeatures dataclass.
-        """
-        earnings = self._earnings.get(ticker)
-        ohlcv = self._ohlcv.get(ticker)
-        iv = self._iv_history.get(ticker)
-
-        if earnings is None or ohlcv is None:
-            return None
-
-        return compute_earnings_features(ticker, earnings, ohlcv, iv)
 
     def get_dividends(self, ticker: str) -> pd.DataFrame | None:
         """Get dividend history for a ticker."""
@@ -515,19 +468,6 @@ class DataPipeline:
         Returns 0.0 if no dividend data available.
         """
         return self._div_yields.get(ticker, 0.0)
-
-    def get_upcoming_dividends_for_ticker(
-        self, ticker: str, horizon_days: int = 60
-    ) -> pd.DataFrame:
-        """
-        Get upcoming ex-dividend dates for LSM early exercise analysis.
-
-        Returns DataFrame with ex_date, amount columns.
-        """
-        div_df = self._dividends.get(ticker)
-        if div_df is None:
-            return pd.DataFrame()
-        return get_upcoming_dividends(div_df, horizon_days)
 
     def get_iv_history(self, ticker: str) -> pd.DataFrame | None:
         """Get IV history DataFrame for a ticker."""
@@ -581,41 +521,6 @@ class DataPipeline:
 
         returns = df["Close"].pct_change().dropna().values
         return returns
-
-    def get_portfolio_returns(
-        self, tickers: list[str] | None = None, weights: dict[str, float] | None = None
-    ) -> np.ndarray | None:
-        """
-        Get equal-weighted or custom-weighted portfolio returns.
-
-        Useful for block bootstrap Monte Carlo.
-        """
-        if tickers is None:
-            tickers = list(self._ohlcv.keys())
-
-        returns_list = []
-        valid_tickers = []
-        for ticker in tickers:
-            r = self.get_daily_returns(ticker)
-            if r is not None and len(r) > 0:
-                returns_list.append(r)
-                valid_tickers.append(ticker)
-
-        if not returns_list:
-            return None
-
-        # Align to shortest
-        min_len = min(len(r) for r in returns_list)
-        aligned = np.column_stack([r[-min_len:] for r in returns_list])
-
-        if weights:
-            w = np.array([weights.get(t, 1.0 / len(valid_tickers)) for t in valid_tickers])
-            w = w / w.sum()
-        else:
-            w = np.ones(len(valid_tickers)) / len(valid_tickers)
-
-        portfolio_returns = aligned @ w
-        return portfolio_returns
 
     # ─── For trade_universe.py compatibility ─────────────────────
 
@@ -724,83 +629,6 @@ class DataPipeline:
             "bias_score": round(bias_score, 4),
             "verdict": verdict,
         }
-
-    def build_trade_universe(
-        self,
-        trade_date: str,
-        min_dte: int = 21,
-        max_dte: int = 60,
-        min_open_interest: int = 100,
-        min_bid: float = 0.05,
-    ) -> pd.DataFrame:
-        """
-        Build trade universe from Bloomberg option data.
-
-        Replaces features/trade_universe.py's yfinance-based flow.
-        """
-        all_options = self.get_all_options()
-        if all_options.empty:
-            logger.warning("No options data loaded — cannot build universe")
-            return pd.DataFrame()
-
-        df = all_options.copy()
-
-        # Add underlying price if missing
-        if "underlying_price" not in df.columns or df["underlying_price"].isna().all():
-            prices = self.get_all_spot_prices(trade_date)
-            df["underlying_price"] = df["ticker"].map(prices)
-
-        # Compute DTE
-        if "dte" not in df.columns:
-            df["dte"] = (pd.to_datetime(df["expiration"]) - pd.to_datetime(trade_date)).dt.days
-
-        # Compute moneyness
-        df["moneyness_pct"] = (df["strike"] / df["underlying_price"] - 1.0) * 100.0
-
-        # Mid price
-        if "mid_price" not in df.columns:
-            df["mid_price"] = (df["bid"] + df["ask"]) / 2.0
-
-        # Spread
-        df["bid_ask_spread"] = df["ask"] - df["bid"]
-        df["spread_pct"] = df["bid_ask_spread"] / df["mid_price"].replace(0, np.nan)
-
-        df["date"] = trade_date
-
-        # Filter puts
-        put_mask = (
-            (df["option_type"] == "P")
-            & df["underlying_price"].notna()
-            & df["implied_vol"].notna()
-            & (df["implied_vol"] > 0)
-            & (df["dte"].between(min_dte, max_dte))
-            & (df["moneyness_pct"].between(-15, 5))
-            & (df["open_interest"] >= min_open_interest)
-            & (df["bid"] >= min_bid)
-        )
-        puts = df[put_mask].copy()
-        puts["strategy_leg"] = "short_put"
-
-        # Filter calls
-        call_mask = (
-            (df["option_type"] == "C")
-            & df["underlying_price"].notna()
-            & df["implied_vol"].notna()
-            & (df["implied_vol"] > 0)
-            & (df["dte"].between(min_dte, max_dte))
-            & (df["moneyness_pct"].between(0, 10))
-            & (df["open_interest"] >= min_open_interest)
-            & (df["bid"] >= min_bid)
-        )
-        calls = df[call_mask].copy()
-        calls["strategy_leg"] = "covered_call"
-
-        universe = pd.concat([puts, calls], ignore_index=True)
-        logger.info(
-            f"Trade universe for {trade_date}: {len(universe)} candidates "
-            f"({len(puts)} puts, {len(calls)} calls)"
-        )
-        return universe
 
     # ─── Status ──────────────────────────────────────────────────
 

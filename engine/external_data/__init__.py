@@ -12,11 +12,7 @@ Adapters
 - cboe_adapter:  VIX-family and SKEW/MOVE indices via CBOE/Yahoo
 - yfinance_adapter: DXY, oil, gold, BTC and any Yahoo-accessible ticker
 - edgar_adapter: SEC EDGAR Form 4 (insider trades), short-interest
+
+This package file re-exports nothing: import from the adapter module itself,
+for example ``from engine.external_data.fred_adapter import FREDAdapter``.
 """
-
-from .cboe_adapter import CBOEAdapter
-from .edgar_adapter import EDGARAdapter
-from .fred_adapter import FREDAdapter
-from .yfinance_adapter import YFinanceAdapter
-
-__all__ = ["FREDAdapter", "CBOEAdapter", "YFinanceAdapter", "EDGARAdapter"]

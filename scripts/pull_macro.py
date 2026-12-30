@@ -4,9 +4,9 @@ Refresh + deep-backfill the macro OHLC panel -> data/bloomberg/sp500_macro.csv
 This is a *cross-asset* panel (not SPX members), so it does NOT use the
 per-name engine in _bbg_panel.py. Six fixed instruments, each a different
 asset class, are pulled via blp.bdh and stacked long with an `instrument`
-label. The connector (data/consolidated_loader.py get_macro) keys on that
-`instrument` string + date, so the labels and the OHLC schema are load-bearing
-and preserved exactly.
+label. The labels and the OHLC schema are load-bearing and preserved exactly:
+backtests/regression/trader500k_campaign.py takes its S&P 500 benchmark from the
+rows with `instrument == "spx"`, and a renamed label would leave it empty.
 
 Schema (committed, preserved EXACTLY):
   date,open,high,low,close,instrument

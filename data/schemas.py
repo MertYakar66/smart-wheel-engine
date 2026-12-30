@@ -114,46 +114,6 @@ class FundamentalsSchema(BaseModel):
     payout_ratio: float | None = Field(default=None, ge=0)
 
 
-class NewsSentimentSchema(BaseModel):
-    """Schema for news sentiment data."""
-
-    date: date
-    ticker: str
-    news_count: int = Field(ge=0)
-    sentiment_score: float = Field(ge=-1, le=1)
-    sentiment_std: float | None = Field(default=None, ge=0)
-    positive_count: int = Field(ge=0)
-    negative_count: int = Field(ge=0)
-    event_tags: list[str] = Field(default_factory=list)
-
-
-class FactorExposureSchema(BaseModel):
-    """Schema for factor exposure data."""
-
-    date: date
-    ticker: str
-    factor_value: float | None = None
-    factor_growth: float | None = None
-    factor_momentum: float | None = None
-    factor_quality: float | None = None
-    factor_low_vol: float | None = None
-    factor_size: float | None = None
-    factor_yield: float | None = None
-
-
-class CorrelationSchema(BaseModel):
-    """Schema for correlation data."""
-
-    date: date
-    ticker: str
-    corr_spx_21d: float | None = Field(default=None, ge=-1, le=1)
-    corr_spx_63d: float | None = Field(default=None, ge=-1, le=1)
-    corr_sector_21d: float | None = Field(default=None, ge=-1, le=1)
-    beta_21d: float | None = None
-    beta_63d: float | None = None
-    idio_vol: float | None = Field(default=None, ge=0)
-
-
 class BorrowRateSchema(BaseModel):
     """Schema for borrow rate / short interest data."""
 
@@ -164,37 +124,3 @@ class BorrowRateSchema(BaseModel):
     utilization: float | None = Field(default=None, ge=0, le=1)
     borrow_rate: float | None = Field(default=None, ge=0)
     available_shares: int | None = Field(default=None, ge=0)
-
-
-class MacroEventSchema(BaseModel):
-    """Schema for macro events calendar."""
-
-    date: date
-    event_type: str
-    event_time: str | None = None
-    actual: float | None = None
-    consensus: float | None = None
-    prior: float | None = None
-    surprise: float | None = None
-    market_impact: float | None = None
-
-
-class ETFFlowSchema(BaseModel):
-    """Schema for ETF flow data."""
-
-    date: date
-    etf_ticker: str
-    flow_usd: float | None = None
-    flow_shares: int | None = None
-    aum: float | None = Field(default=None, ge=0)
-    flow_pct: float | None = None
-    cumulative_flow_30d: float | None = None
-
-
-class IndexMembershipSchema(BaseModel):
-    """Schema for index membership history."""
-
-    date: date
-    ticker: str
-    action: Literal["ADD", "REMOVE"]
-    replacing: str | None = None

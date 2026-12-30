@@ -240,7 +240,7 @@ the desktop data root and is not tracked (DECISIONS.md D31, untracked 2026-09-23
 
 | File | Purpose |
 |---|---|
-| `data/__init__.py` | Package re-export hub for the data layer. |
+| `data/__init__.py` | Docstring only: names the data layer's modules; import from the module itself. |
 | `data/bloomberg.py` | `BloombergConnector` — live Bloomberg Terminal connector via `blpapi` or Excel COM. |
 | `data/bloomberg_import.py` | One-shot Bloomberg OHLCV CSV loader plus per-ticker feature computation. |
 | `data/bloomberg_loader.py` | Per-ticker Bloomberg CSV parsers with column normalization. |
@@ -251,7 +251,7 @@ the desktop data root and is not tracked (DECISIONS.md D31, untracked 2026-09-23
 | `data/observability.py` | Structured logging, metrics collection, tracing and alerting for the data pipeline. |
 | `data/orchestrator.py` | `PipelineOrchestrator` — DAG executor with retry and checkpoint/resume. |
 | `data/pipeline.py` | `DataPipeline` — master data interface; auto-detects CSV format; survivorship-bias audit. |
-| `data/quality.py` | `DataQualityFramework` — schema / completeness / consistency / anomaly / freshness validation; the chain-quality gate on the EV path. |
+| `data/quality.py` | `DataQualityFramework` — schema / completeness / consistency / anomaly validation, and a stale-quote check that `validate` does not call; the chain-quality gate on the EV path. |
 | `data/bloomberg/EXTRACTION_GUIDE.md` | Runbook of Bloomberg Excel formulas to regenerate the CSV panels. |
 | `data/schemas.py` | Pydantic schemas for OHLCV, options flow, fundamentals, vol, etc. |
 | `data/DATA_MANIFEST.json` | Every dataset the engine owns (144 files, 1.74 GB): path, size, sha256, group, git source at generation (2026-09-18, completed 2026-09-23 with the 16 feature sidecars and the 29-file `data_archive/` branch archive whose rows carry `git_path`; `git_sources` pins the five commits), the Drive folder ids, and the data `frontier` (last date of the price and IV files; the pen's mark reads it, D32). Verify a root with `scripts/data_manifest.py check`; fill one with `materialize`. |
@@ -407,22 +407,22 @@ OHLCV / option-chain fixtures live under the data root, listed in
 | `engine/data_integration.py` | Loads Bloomberg earnings/dividend/treasury CSVs into calendar objects; resolves the risk-free rate. |
 | `engine/contracts.py` | Protocol/contract definitions and validators for the pricer/risk/stress interfaces. |
 | `engine/policy_config.py` | `TradingPolicyConfig` — centralized runtime policy knobs with JSON load/save. |
-| `engine/external_data/__init__.py` | Subpackage init re-exporting the four free-data adapters. |
+| `engine/external_data/__init__.py` | Docstring only: names the four free-data adapters; import from the adapter module itself. |
 | `engine/external_data/fred_adapter.py` | `FREDAdapter` — FRED economic series and a derived credit-stress regime. |
 | `engine/external_data/cboe_adapter.py` | `CBOEAdapter` — VIX-family / SKEW / MOVE index closes from free endpoints. |
 | `engine/external_data/edgar_adapter.py` | `EDGARAdapter` — SEC EDGAR Form 4 / 13F / short-interest data. |
 | `engine/external_data/yfinance_adapter.py` | `YFinanceAdapter` — cross-asset (DXY, oil, gold, sector ETF) data. |
-| `engine/features/__init__.py` | Re-exports the nine feature classes (package moved from `src/features/` on 2026-09-17). |
+| `engine/features/__init__.py` | Docstring only: names the nine feature modules (package moved from `src/features/` on 2026-09-17); import from the module itself. |
 | `engine/features/technical.py` | `TechnicalFeatures` — SMA/EMA/RSI/MACD/Bollinger/ATR/Hurst indicators. |
 | `engine/features/volatility.py` | `VolatilityFeatures` — realised-vol estimators and IV rank/percentile. |
 | `engine/paths.py` | The data root: `SWE_DATA_ROOT` re-roots `data/`, `data_raw/`, `data_processed/` (unset → unchanged legacy paths); the narrower `SWE_*_DIR` overrides keep winning (D31). |
-| `engine/features/options.py` | `OptionsFeatures` — flow ratios, P(profit), expected move, premium yield. |
+| `engine/features/options.py` | `OptionsFeatures` — put/call and open-interest flow, unusual volume, skew, expected crush and move. |
 | `engine/features/dynamics.py` | `OptionsDynamics` — change-based features (ΔOI, ΔIV, Δskew). |
-| `engine/features/events.py` | `EventVolatility` — earnings/macro IV ramp and crush, gap distribution. |
+| `engine/features/events.py` | `EventVolatility` — days to and since an event, IV ramp and crush, price gap, drift after it. |
 | `engine/features/regime.py` | `RegimeDetector` — trend/vol/liquidity regime classification. |
 | `engine/features/vol_edge.py` | `VolatilityEdge` — IV-RV spread/ratio/zscore and composite edge score. |
 | `engine/features/labels.py` | `LabelGenerator` — ML training labels (CSP outcome, forward returns, touch). |
-| `engine/features/assignment.py` | `AssignmentFeatures` — probability-of-touch and roll-vs-assignment scoring. |
+| `engine/features/assignment.py` | `AssignmentFeatures` — probability of touch and of early assignment, moneyness, days to the danger zone. |
 
 ## `notebooks/`
 
@@ -751,7 +751,7 @@ Nothing under `staging/` is read by the engine or connector.
 
 | File | Purpose |
 |---|---|
-| `utils/__init__.py` | Re-exports the validation, dates, logging and metadata helpers. |
+| `utils/__init__.py` | Docstring only; import from the module itself. |
 | `utils/data_validation.py` | Option/OHLCV validation, IV normalization, liquidity filtering. Live — consumed by `data/bloomberg_loader.py`. |
 | `utils/dates.py` | Trading-day calendar, date normalization, DTE conversions. Dormant — no importers. |
 | `utils/health.py` | `HealthChecker` — Kubernetes-style liveness/readiness checks. Test-only consumer (`tests/test_infrastructure.py`). |

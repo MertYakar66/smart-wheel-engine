@@ -424,13 +424,6 @@ class MarketDataConnector:
         return iv
 
     @staticmethod
-    def _to_ts(value: str | None) -> pd.Timestamp | None:
-        """Convert an optional date string to Timestamp."""
-        if value is None:
-            return None
-        return pd.Timestamp(value)
-
-    @staticmethod
     def _filter_dates(
         df: pd.DataFrame,
         date_col: str,

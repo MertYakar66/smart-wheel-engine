@@ -39,6 +39,15 @@ open faults and the four waiting packages under Next action. The worklog fragmen
 test, CI step or live plan uses them. No Python file that stays was changed: `engine/`, `data/` and `tests/` are as they
 were. `archive/README.md` lists the groups and says how to read a removed file from git.
 
+## 2026-12-23 — clean-up package 3: code nothing calls (desktop)
+
+**Removed** — 72 functions and classes in `data/` and `engine/` that no code left there calls (outside the three core files);
+three parameters no function read (`opportunity_zone`, `strike_pct`, `proposed_trade`); two tests that
+checked nothing else.
+
+**Changed** — `data`, `utils`, `engine.features` and `engine.external_data` re-export nothing: import from the
+module itself. No calculation, data read or model changes.
+
 ## 2026-12-23 — clean-up package 2: honest tests (desktop)
 
 **Fixed** — 20 test files where a check could never fail or passed on an empty table, and one that broke on

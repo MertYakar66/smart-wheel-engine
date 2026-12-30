@@ -507,11 +507,6 @@ class ConsolidatedBloombergLoader:
         out = sorted({t for t in snap["ticker_normalized"].dropna().tolist() if t})
         return out
 
-    def was_index_member(self, ticker: str, as_of: str) -> bool:
-        """True if ``ticker`` was in the index on ``as_of``, per PIT snapshot."""
-        t = normalize_ticker(ticker) if " " in ticker else ticker.upper()
-        return t in set(self.get_universe_as_of(as_of))
-
     def get_ohlcv(self, ticker: str) -> pd.DataFrame | None:
         """Get OHLCV data for a ticker."""
         ticker = normalize_ticker(ticker) if " " in ticker else ticker.upper()
@@ -541,11 +536,6 @@ class ConsolidatedBloombergLoader:
         """Get liquidity data for a ticker."""
         ticker = normalize_ticker(ticker) if " " in ticker else ticker.upper()
         return self._liquidity.get(ticker)
-
-    def get_analyst(self, ticker: str) -> dict | None:
-        """Get analyst data for a ticker."""
-        ticker = normalize_ticker(ticker) if " " in ticker else ticker.upper()
-        return self._analyst.get(ticker)
 
     def get_vix(self, as_of: str | None = None) -> pd.DataFrame | None:
         """Get VIX history, optionally filtered to a date."""
@@ -577,24 +567,6 @@ class ConsolidatedBloombergLoader:
 
         rate = treasury[col].iloc[-1]
         return rate / 100 if rate > 1 else rate  # Handle percentage vs decimal
-
-    def get_vix_term_structure(self, as_of: str | None = None) -> pd.DataFrame | None:
-        """Get VIX term structure."""
-        if self._vix_term_df is None:
-            return None
-        df = self._vix_term_df.copy()
-        if as_of:
-            df = df[df["date"] <= pd.to_datetime(as_of)]
-        return df
-
-    def get_macro(self, instrument: str, as_of: str | None = None) -> pd.DataFrame | None:
-        """Get macro instrument data (e.g., 'us_10y')."""
-        if self._macro_df is None:
-            return None
-        df = self._macro_df[self._macro_df["instrument"] == instrument].copy()
-        if as_of:
-            df = df[df["date"] <= pd.to_datetime(as_of)]
-        return df
 
     def get_spot_price(self, ticker: str, as_of: str | None = None) -> float | None:
         """Get the spot price for a ticker."""
@@ -636,26 +608,12 @@ class ConsolidatedBloombergLoader:
             return "Unknown"
         return fundamentals.get("sector", "Unknown")
 
-    def get_industry(self, ticker: str) -> str:
-        """Get industry for a ticker."""
-        fundamentals = self.get_fundamentals(ticker)
-        if fundamentals is None:
-            return "Unknown"
-        return fundamentals.get("industry", "Unknown")
-
     def get_dividend_yield(self, ticker: str) -> float:
         """Get dividend yield for a ticker."""
         fundamentals = self.get_fundamentals(ticker)
         if fundamentals is None:
             return 0.0
         return fundamentals.get("dividend_yield", 0.0) / 100
-
-    def get_beta(self, ticker: str) -> float:
-        """Get beta for a ticker."""
-        fundamentals = self.get_fundamentals(ticker)
-        if fundamentals is None:
-            return 1.0
-        return fundamentals.get("beta", 1.0)
 
     # ==================== Utility Methods ====================
 

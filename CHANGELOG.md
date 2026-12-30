@@ -14,6 +14,24 @@ Format: `Added` / `Changed` / `Fixed` / `Deprecated` / `Docs` /
 
 ---
 
+## 2026-12-30 — the close after #628 (desktop)
+
+**Docs** — `PROJECT_STATE.md`: `main` at `6714aee`; #628's guard recorded under Done with its checks and what is open
+before any `build`. `docs/deadlines.md`: a conditional row for that decision. The worklog fragment for #628 is
+marked merged.
+
+## 2026-12-30 — the close after #631 (desktop)
+
+**Docs** — `PROJECT_STATE.md`: `main` at `8459829`; #631's removal recorded under Done with its checks; #628's two
+open faults and the four waiting packages under Next action. The worklog fragment for #631 is marked merged.
+
+## 2026-12-30 — 169 unused files removed (desktop)
+
+**Removed** — 118 finished documents and test outputs under `docs/`, 14 old `scripts/`, 12 one-time or replaced
+`staging/` files, 4 dashboard parts no screen used, and 21 `archive/` files no current file named. No program,
+test, CI step or live plan uses them. No Python file that stays was changed: `engine/`, `data/` and `tests/` are as they
+were. `archive/README.md` lists the groups and says how to read a removed file from git.
+
 ## 2026-12-23 — clean-up package 2: honest tests (desktop)
 
 **Added** — six files `tests/test_upcoming_*.py`: the read path fed with made-up files in the shapes a new data
@@ -26,9 +44,13 @@ Windows. One now records a defect: `optimize_position_weights` can exceed `max_w
 ## 2026-12-23 — clean-up package 1: safety (desktop)
 
 **Added** — `scripts/data_manifest.py`: a guard for the data manifest (D40 point 19). `build` looks only into the
-folders of a named list and refuses account and credential names inside them, and every command refuses a manifest
-that names a private path. A rebuild refuses to lose a row (`--drop-absent` is the way to drop one on purpose).
-Its tests are `tests/test_data_manifest_guard.py`. It does not authorize a `build`.
+folders of a named list and refuses the account and credential names it knows inside them, and every command
+refuses a manifest that names such a path in its rows, frontier or git sources, holds an account id among its Drive
+or frontier values, or has a frontier date that is not a real one or a git source that is not a 40-character commit
+id. A rebuild refuses to lose a row
+(`--drop-absent` is the way to drop one on purpose, and its date with it) and to write over a manifest it cannot
+read or that lists a file twice. Its tests are
+`tests/test_data_manifest_guard.py`. It does not authorize a `build`.
 
 **Fixed** — `docs/PRODUCTION_READINESS.md` opens with "Not cleared for real trades: #625 is open" and names what
 the validation phase contradicts. `docs/LAPTOP_SETUP.md`, `docs/DATA_POLICY.md`,

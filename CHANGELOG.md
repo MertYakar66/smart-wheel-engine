@@ -34,8 +34,8 @@ were. `archive/README.md` lists the groups and says how to read a removed file f
 
 ## 2026-12-23 — clean-up package 2: honest tests (desktop)
 
-**Fixed** — 21 test files where a check could never fail or passed on an empty table, and one that broke on
-Windows. Four more repaired files, and new tests of the shapes a data feed could send, are set aside for a review of
+**Fixed** — 20 test files where a check could never fail or passed on an empty table, and one that broke on
+Windows. Five more repaired files, and new tests of the shapes a data feed could send, are set aside for a review of
 their own (`docs/deadlines.md`).
 
 ## 2026-12-23 — clean-up package 1: safety (desktop)

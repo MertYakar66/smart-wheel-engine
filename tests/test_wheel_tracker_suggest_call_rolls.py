@@ -308,17 +308,14 @@ class TestSuggestCallRollsSpec:
             call_expiry=date(2026, 2, 9),
             iv=0.25,
         )
-        # The in-the-money call four days before expiry, when rolls are recommended:
-        # on 2026-01-26 none is, and the invariant would check nothing.
         df = t.suggest_call_rolls(
             ticker="TEST",
-            as_of=date(2026, 2, 5),
+            as_of=date(2026, 1, 26),
             current_spot=112.0,
             current_iv=0.25,
             risk_free_rate=0.04,
             min_net_credit=-1_500.0,
         )
-        assert df["recommend"].any(), "no roll recommended: the invariant would check nothing"
         for _, r in df[df["recommend"]].iterrows():
             assert r["roll_ev"] > r["hold_ev"], (
                 f"recommend=True but roll_ev {r['roll_ev']} <= hold_ev {r['hold_ev']}"

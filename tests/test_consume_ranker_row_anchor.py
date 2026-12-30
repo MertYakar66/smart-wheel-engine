@@ -38,7 +38,6 @@ import pytest
 
 from engine.wheel_runner import WheelRunner
 from engine.wheel_tracker import EVAuthorityRefused, WheelTracker
-from tests.test_upcoming_fixtures import TICKER, drops_for, isolate_data_root, write_market
 
 _AS_OF = "2026-03-20"  # CSV cutoff per CLAUDE.md §4
 _ENTRY_DATE = date(2026, 3, 20)
@@ -239,33 +238,22 @@ class TestRealRankerRoundTrips:
 class TestEmptyRankerOutput:
     """An impossible ``min_ev_dollars`` threshold yields zero rows; no
     ``consume_ranker_row`` call is made; tracker state is unchanged.
-    Pins the empty-universe handling on the real ranker, over a made-up
-    market, so it runs where no data is, CI included."""
+    Pins the empty-universe handling on the real ranker."""
 
-    def test_impossible_min_ev_returns_empty_then_no_position_changes(self, tmp_path, monkeypatch):
-        isolate_data_root(monkeypatch, tmp_path)
-        monkeypatch.setenv("SWE_OPTION_PREMIUM_DIR", str(tmp_path / "no_rail"))
-        market = write_market(tmp_path / "data")
-
-        def ranked(floor: float):
-            return WheelRunner(data_dir=market.folder).rank_candidates_by_ev(
-                tickers=[TICKER],
-                top_n=10,
-                as_of=market.as_of,
-                min_ev_dollars=floor,
-                include_diagnostic_fields=True,
-            )
-
-        # The name survives a relaxed floor, so only the floor can empty the table.
-        assert list(ranked(-1e9)["ticker"]) == [TICKER]
-        df = ranked(1e9)
+    def test_impossible_min_ev_returns_empty_then_no_position_changes(self):
+        runner = WheelRunner()
+        df = runner.rank_candidates_by_ev(
+            tickers=[_AAPL, _META],
+            top_n=10,
+            as_of=_AS_OF,
+            min_ev_dollars=1e9,  # impossible — every row gets filtered
+            include_diagnostic_fields=True,
+        )
         assert df.empty, f"expected empty ranker output at min_ev_dollars=1e9; got {len(df)} rows"
-        assert [d["gate"] for d in drops_for(df)] == ["ev_threshold"]
-        # Whatever the ranker returns is consumed: a row that slipped through would open here.
+        # Tracker stays empty.
         tracker = WheelTracker(initial_capital=_NAV_LARGE)
-        for _, row in df.iterrows():
-            tracker.consume_ranker_row(row.to_dict(), entry_date=_ENTRY_DATE)
         assert len(tracker.positions) == 0
+        # No rows to consume — nothing to call. Sanity: cash unchanged.
         ctx = tracker.portfolio_context_snapshot(today=_ENTRY_DATE)
         assert ctx.held_option_positions == []
         assert ctx.nav == pytest.approx(_NAV_LARGE, abs=1.0)

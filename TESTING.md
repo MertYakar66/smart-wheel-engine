@@ -345,12 +345,6 @@ Each pins the CORRECT behavior of a held audit finding (`docs/audits/HELD_FINDIN
 | `test_held_finding_hmm_bull_quiet.py` | F3 `[INV]`: a fitted state with negative mean return must NOT be labeled `bull_quiet`/up-sized 1.25× purely by within-window rank — `engine/regime_hmm.py` `_label_states`/`position_multiplier` |
 | `test_held_finding_iv_fallback_lookahead.py` | F4 `[INV]`: at a historical `as_of` with no PIT IV, the puts ranker must NOT silently substitute today's snapshot IV — `engine/wheel_runner.py:1671-1701` (missing `as_of is not None` guard) |
 
-### A made-up market — for tests that need no data
-
-| File | Pins |
-|---|---|
-| `test_upcoming_fixtures.py` | Builders of a made-up market with one invented ticker (`write_market`, `option_chain`, `rank`, `isolate_data_root`) and their own checks: the folder ranks one model-priced row, the file layout round-trips through `get_ohlcv`, and a clean chain reaches the row as `market_mid`. The tests of the shapes a new data feed could send come later, as their own change (`docs/deadlines.md`). |
-
 ## Running tests
 
 ```bash

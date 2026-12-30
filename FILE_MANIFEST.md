@@ -738,7 +738,6 @@ Nothing under `staging/` is read by the engine or connector.
 | `tests/test_tail_exceedance.py` | V1 tail-exceedance harness locks — hand-computed Kupiec POF values + edge cases, date-clustered CI determinism + wider-than-iid property, violation-clustering permutation test (bursty detected / iid median-p clean), heterogeneous-Bernoulli coverage z, VIX-band boundaries, and the load-bearing synthetic end-to-end pair: a correctly-specified model must PASS, a 3x-understated tail must FAIL, a conservative model must never FAIL. Engine-free, fast lane. |
 | `tests/test_v6_lockbox.py` | H-metric locks for the V6 lockbox driver, pinned BEFORE the one spend (a verdict-math bug found after the read cannot be fixed by re-reading): H1 pass/fail ratios on synthetic monthly rates, H2 blind-vs-good-news branches, H3 ITM-from-forward-replay identity (realized < premium x 100) incl. all-OTM FAIL, INSUFFICIENT paths. Fast lane. |
 | `tests/test_v6r_fullmenu.py` | FM-verdict locks for the V6-r1 full-menu driver (plan §10.1), pinned BEFORE the counted re-read: FM1 CAVEAT_RETIRED vs CENSORING_LOAD_BEARING boundary at the 0.5 grind/baseline cut + INSUFFICIENT path, FM2 depth-profile appetite-line counts on synthetic frames. Fast lane. |
-| `tests/test_upcoming_fixtures.py` | Made-up market folders for tests that need no data (one invented ticker, seeded prices, flat IV, a 4 % rate, earnings outside the window) and the checks that they reach the engine. |
 
 ## `tradingview/` — Pine indicator + alert schema (engine bridge)
 

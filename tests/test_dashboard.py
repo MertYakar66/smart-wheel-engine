@@ -339,7 +339,8 @@ class TestImpliedVolatility:
         """IV solver returns None for prices no volatility can produce."""
         # 0.001 is a valid price for an at-the-money put (about 0.7% volatility gives
         # it), so the invalid prices are a negative one, one above the strike, and one
-        # below an in-the-money put's intrinsic value.
+        # below an in-the-money put's intrinsic value. The valid one must not crash it.
+        dashboard.solve_iv(0.001, atm_put)
         assert dashboard.solve_iv(-1.0, atm_put) is None
         assert dashboard.solve_iv(200.0, atm_put) is None
         itm_put = OptionInput(

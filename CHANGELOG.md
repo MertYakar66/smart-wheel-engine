@@ -43,12 +43,9 @@ module itself. No calculation, data read or model changes.
 
 ## 2026-12-23 — clean-up package 2: honest tests (desktop)
 
-**Added** — `tests/test_upcoming_fixtures.py`: a made-up market for tests that need no data, with five checks of
-its own. The tests of the shapes a new data feed could send come later, as their own change, before any new feed is
-connected (`docs/deadlines.md`).
-
-**Fixed** — 22 test files where a check could never fail or passed on an empty table, and one that broke on
-Windows. Three more repaired files are set aside, because Codex still found their checks too loose.
+**Fixed** — 21 test files where a check could never fail or passed on an empty table, and one that broke on
+Windows. Four more repaired files, and new tests of the shapes a data feed could send, are set aside for a review of
+their own (`docs/deadlines.md`).
 
 ## 2026-12-23 — clean-up package 1: safety (desktop)
 

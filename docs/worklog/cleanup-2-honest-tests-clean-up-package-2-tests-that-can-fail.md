@@ -2,8 +2,9 @@
 id: cleanup-2-honest-tests
 title: "Clean-up package 2: tests that can fail"
 kind: verification
-status: in-flight
+status: merged
 terminal: desktop
+pr: 634
 decisions: [D29]
 date: 2026-12-23
 headline: 20 test files repaired where a check could never fail or passed on nothing, and one that broke on Windows; the tests of data-feed shapes and five more repaired files come later, on their own

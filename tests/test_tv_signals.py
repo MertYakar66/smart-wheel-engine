@@ -180,17 +180,19 @@ def test_iv_overlay_low_iv_blocks_entry():
     df = _make_post_expansion_ohlcv()
     # With an IV rank of 10, the zone resolver must veto
     sig_low = compute_tv_signal(df, ticker="MU", iv_rank=10.0)
-    if sig_low.phase == "post_expansion":
-        assert sig_low.avoid_zone is True
-        assert sig_low.signal_action == "avoid_low_iv"
+    # The fixture is built to be post-expansion, the one phase where the veto can act.
+    assert sig_low.phase == "post_expansion"
+    assert sig_low.avoid_zone is True
+    assert sig_low.signal_action == "avoid_low_iv"
 
 
 def test_iv_overlay_negative_vrp_blocks_entry():
     df = _make_post_expansion_ohlcv()
     sig_neg = compute_tv_signal(df, ticker="MU", vol_risk_premium=-10.0)
-    if sig_neg.phase == "post_expansion":
-        assert sig_neg.avoid_zone is True
-        assert sig_neg.signal_action == "avoid_neg_vrp"
+    # The fixture is built to be post-expansion, the one phase where the veto can act.
+    assert sig_neg.phase == "post_expansion"
+    assert sig_neg.avoid_zone is True
+    assert sig_neg.signal_action == "avoid_neg_vrp"
 
 
 # ---------------------------------------------------------------------------
@@ -231,8 +233,7 @@ def test_tvalert_to_dict_is_json_safe():
     d = alert.to_dict()
     import json
 
-    # Should serialize without raising
-    json.dumps(d)
+    assert json.loads(json.dumps(d)) == d  # nothing a JSON round trip changes
 
 
 # ---------------------------------------------------------------------------

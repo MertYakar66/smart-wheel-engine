@@ -55,8 +55,10 @@ def test_served_iv_band_is_clean(conn: MarketDataConnector) -> None:
     assert checked > 0, "no served IV cells checked — sample/data path broken"
 
 
+@pytest.mark.requires_data
 def test_no_deep_iv_sentinel_leaks(conn: MarketDataConnector) -> None:
     """The 134217.7 deep-IV NULL-by-magnitude sentinel never reaches a consumer."""
+    checked = 0
     for t in _SAMPLE:
         iv = conn.get_iv_history(t)
         if iv.empty:
@@ -65,7 +67,9 @@ def test_no_deep_iv_sentinel_leaks(conn: MarketDataConnector) -> None:
             if col not in iv.columns:
                 continue
             v = pd.to_numeric(iv[col], errors="coerce").dropna()
+            checked += len(v)
             assert not v.between(134_000, 134_500).any(), f"{t}.{col} leaks the deep-IV sentinel"
+    assert checked > 0, "no served IV cells checked — sample/data path broken"
 
 
 @pytest.mark.requires_data

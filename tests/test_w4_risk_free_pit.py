@@ -49,13 +49,17 @@ def test_fallback_only_fires_before_coverage(conn) -> None:
     )
 
 
+@pytest.mark.requires_data
 def test_pit_iv_has_no_lookahead(conn) -> None:
+    checked = 0
     for t in ["AAPL", "MSFT", "JPM"]:
         for asof in ["2021-06-15", "2024-01-16"]:
             h = conn.get_iv_history(t, end_date=asof)
             if h.empty:
                 continue
+            checked += 1
             assert h.index.max() <= pd.Timestamp(asof), f"{t} IV lookahead past {asof}"
+    assert checked > 0, "no IV history came back: nothing to check"
 
 
 @pytest.mark.requires_data

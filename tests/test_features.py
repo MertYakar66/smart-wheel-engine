@@ -270,10 +270,11 @@ class TestVolatilityFeatures:
         iv_rank = VolatilityFeatures.iv_rank(iv, lookback=252)
 
         valid_rank = iv_rank.dropna()
-        if len(valid_rank) > 0:
-            # IV rank returns 0-100 (percentage)
-            assert (valid_rank >= 0).all()
-            assert (valid_rank <= 100).all()
+        # 300 values and a 252-day lookback leave ranks to check.
+        assert len(valid_rank) > 0
+        # IV rank returns 0-100 (percentage)
+        assert (valid_rank >= 0).all()
+        assert (valid_rank <= 100).all()
 
     def test_iv_rv_spread(self):
         """Test IV-RV spread calculation."""
@@ -427,8 +428,8 @@ class TestOptionsFeatures:
 
         # The spike should have a high z-score
         valid_scores = score.dropna()
-        if len(valid_scores) > 0:
-            assert valid_scores.iloc[-1] > 2.0  # Unusual
+        assert len(valid_scores) > 0
+        assert valid_scores.iloc[-1] > 2.0  # Unusual
 
     def test_iv_skew(self):
         """Test IV skew calculation."""
@@ -515,8 +516,8 @@ class TestEdgeCases:
         valid_rsi = rsi.dropna()
 
         # With no movement, RSI should be 50 (neutral)
-        if len(valid_rsi) > 0:
-            assert (valid_rsi == 50).all()
+        assert len(valid_rsi) > 0
+        assert (valid_rsi == 50).all()
 
 
 # =============================================================================

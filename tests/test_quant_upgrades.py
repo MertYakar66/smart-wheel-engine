@@ -360,19 +360,20 @@ class TestEVEngineIntegration:
         assert not np.isnan(res.tail_xi)
 
     def test_heavy_tail_penalty_shrinks_ev(self):
-        """When the tail is heavy, EV should be smaller than when the
-        engine is configured with heavy_tail_penalty=1.0 (no penalty)."""
+        """When the tail is heavy, a positive EV is multiplied by
+        heavy_tail_penalty; with a penalty of 1.0 it is not."""
         rng = np.random.default_rng(42)
-        # Fat-tailed forward distribution
-        fat_rets = rng.standard_t(3, 5000) * 0.05
+        # Two degrees of freedom: fat enough for the fitted tail to count as heavy
+        fat_rets = rng.standard_t(2, 5000) * 0.02
         trade = self._trade()
 
         with_penalty = EVEngine(heavy_tail_penalty=0.5)
         no_penalty = EVEngine(heavy_tail_penalty=1.0)
         r1 = with_penalty.evaluate(trade, forward_log_returns=fat_rets)
         r2 = no_penalty.evaluate(trade, forward_log_returns=fat_rets)
-        if r1.heavy_tail:
-            assert r1.ev_dollars <= r2.ev_dollars + 1e-6
+        assert r1.heavy_tail and r2.heavy_tail, "the sample must reach the penalty"
+        assert r2.ev_dollars > 0
+        assert r1.ev_dollars == pytest.approx(0.5 * r2.ev_dollars)
 
     def test_event_gate_blocks_trade_and_returns_zero_ev(self):
         gate = EventGate(earnings_buffer_days=5)

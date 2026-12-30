@@ -349,6 +349,7 @@ class TestSection2NoRescue:
         honest roll_ev exceeds hold_ev — surfacing is not a rescue."""
         t = _challenged_put_tracker()
         df = t.suggest_rolls(ticker="TEST", include_defensive=True, **_CHALLENGED_PUT)
+        assert df["recommend"].any(), "no roll recommended: the invariant would check nothing"
         for _, r in df[df["recommend"]].iterrows():
             assert r["roll_ev"] > r["hold_ev"]
 

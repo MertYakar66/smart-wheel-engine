@@ -67,7 +67,7 @@ class TestWheelPositionSerialization:
         t = WheelTracker(initial_capital=100_000.0)
         _open_put(t, "AAA", strike=180.0)
         d = t.positions["AAA"].to_dict()
-        json.dumps(d)  # must not raise
+        assert json.loads(json.dumps(d)) == d  # nothing a JSON round trip changes
 
     def test_short_put_position_round_trips(self):
         t = WheelTracker(initial_capital=100_000.0)
@@ -116,7 +116,8 @@ class TestWheelPositionSerialization:
 class TestWheelTrackerToDict:
     def test_to_dict_is_fully_json_serialisable(self):
         t = _make_populated_tracker()
-        json.dumps(t.to_dict())  # must not raise
+        d = t.to_dict()
+        assert json.loads(json.dumps(d)) == d  # nothing a JSON round trip changes
 
     def test_to_dict_carries_expected_keys_and_omits_connector(self):
         t = _make_populated_tracker()

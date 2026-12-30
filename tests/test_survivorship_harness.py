@@ -1,8 +1,9 @@
 """R3 + R6 survivorship harness tests — docs/DATA_LAYER_DEEP_READ_DESIGN.md Part B.
 
-All gated on ``SWE_DEEP_TEST_DATA`` pointing at a materialized data dir (refresh
-monoliths + deep/ + delisted gz + sp500_index_membership.csv) — they need the
-deep + delisted panels, which are not committed. They skip in CI.
+The R3 and R6 tests are gated on ``SWE_DEEP_TEST_DATA`` pointing at a materialized
+data dir (refresh monoliths + deep/ + delisted gz + sp500_index_membership.csv) — they
+need the deep + delisted panels, which are not committed, and skip in CI. The four
+CMD 5 tests at the end run on in-memory stubs, everywhere, CI included.
 
 R3 (universe): the point-in-time universe on a 2008 date includes the names that
 later delisted (Lehman, WaMu) and excludes names that joined after 2008; size ≈ 500.

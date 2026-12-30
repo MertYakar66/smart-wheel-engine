@@ -709,7 +709,9 @@ KV_AREA = "SmartWheelData/data_processed/theta/option_history/ticker=AAPL"
     ],
 )
 def test_an_area_name_may_hold_one_key_value_part(name):
-    dc._check_areas([{"name": name, "mode": "consolidate"}])
+    # Accepted: _check_areas raises ToolError on a name it refuses, and returns None
+    # when every name passes.
+    assert dc._check_areas([{"name": name, "mode": "consolidate"}]) is None
 
 
 @pytest.mark.parametrize("name", ["a/b\n", "ticker=AAPL\n"])

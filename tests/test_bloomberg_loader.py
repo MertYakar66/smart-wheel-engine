@@ -341,12 +341,11 @@ class TestEarningsLoader:
 
         features = compute_earnings_features("AAPL", earnings, ohlcv)
 
-        # May be None if OHLCV doesn't overlap with earnings dates
-        # but the function should not crash
-        if features is not None:
-            assert "symbol" in features
-            assert "historical_avg_move" in features
-            assert "iv_rank_52w" in features
+        # The sample OHLCV overlaps the sample earnings dates, so features come back.
+        assert features is not None
+        assert "symbol" in features
+        assert "historical_avg_move" in features
+        assert "iv_rank_52w" in features
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -412,8 +411,9 @@ class TestIVHistoryLoader:
         df = load_bloomberg_iv_history("AAPL", sample_iv_history_csv / "iv_history")
 
         # Bloomberg gives as percentage (20-35), should be normalized to 0.20-0.35
-        assert df["iv_atm_30d"].max() < 1.0
-        assert df["iv_atm_30d"].min() > 0.0
+        source = pd.read_csv(sample_iv_history_csv / "iv_history" / "AAPL.csv")
+        expected = source["30DAY_IMPVOL_100.0%MNY_DF"].to_numpy() / 100.0  # divided once
+        assert df["iv_atm_30d"].to_numpy() == pytest.approx(expected)
 
     def test_compute_iv_rank(self, sample_iv_history_csv):
         """IV rank should be between 0 and 1."""
@@ -453,9 +453,10 @@ class TestRatesLoader:
 
         # Bloomberg gives 4.5-5.5 percentage, should be 0.045-0.055
         rate_cols = [c for c in df.columns if c.startswith("rate_")]
-        if rate_cols:
-            for col in rate_cols:
-                assert df[col].max() < 1.0
+        assert rate_cols == ["rate_3m"]  # the one yield column of the sample
+        source = pd.read_csv(sample_rates_csv / "rates" / "treasury_yields.csv")
+        expected = source["PX_LAST"].to_numpy() / 100.0  # divided once
+        assert df["rate_3m"].to_numpy() == pytest.approx(expected)
 
     def test_get_current_rate(self, sample_rates_csv):
         """Should return most recent rate."""

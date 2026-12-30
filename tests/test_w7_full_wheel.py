@@ -256,6 +256,7 @@ def test_live_cycle_accounting(w7) -> None:
     assert diag["n_cycles"] == len(recs)
 
 
+@pytest.mark.requires_data
 def test_live_resolutions_are_forward_and_consistent(w7) -> None:
     """Every resolution_date is strictly after entry (no lookahead); assigned cycles
     that get called away realize at/after the put expiry (recovery takes time)."""
@@ -263,6 +264,7 @@ def test_live_resolutions_are_forward_and_consistent(w7) -> None:
 
     runner = WheelRunner()
     recs, _ = w7.collect(runner, ["2022-06-01"], limit=40, top_n=20)
+    assert len(recs) > 0, "no cycle came back: nothing to check"
     for r in recs:
         assert r["resolution_date"] is not None
         assert r["resolution_date"] > r["as_of"]  # forward in time

@@ -266,8 +266,8 @@ class TestCrossModelValidation:
             symbol="TEST",
         )
         # With extremely tight tolerances and only 50 steps, models should diverge
-        if not report.baw_vs_crr.within_tolerance:
-            assert not report.trade_approved
+        assert not report.baw_vs_crr.within_tolerance
+        assert not report.trade_approved
 
     def test_report_summary_format(self):
         """Report summary should be a readable string."""

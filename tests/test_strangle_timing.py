@@ -96,6 +96,29 @@ def _generate_compression_ohlcv(n: int = 252, seed: int = 42) -> pd.DataFrame:
     )
 
 
+def _generate_late_compression_ohlcv(n: int = 252, seed: int = 42, quiet: int = 30) -> pd.DataFrame:
+    """A compression regime: normal volatility, then a quiet stretch at the end.
+
+    Compression is low volatility *relative to the series' own history*; a series
+    that is quiet throughout (``_generate_compression_ohlcv``) has its last bands at
+    a high percentile of its own history and does not classify as compression.
+    """
+    rng = np.random.default_rng(seed)
+    sigma = np.r_[np.full(n - quiet, 0.015), np.full(quiet, 0.002)]
+    close = 100.0 * np.cumprod(1 + rng.normal(0.0002, sigma))
+    spread = np.r_[np.full(n - quiet, 0.008), np.full(quiet, 0.0008)]
+    high = close * (1 + np.abs(rng.normal(0, spread)))
+    low = close * (1 - np.abs(rng.normal(0, spread)))
+    open_ = np.roll(close, 1) * (1 + rng.normal(0, 0.0005, n))
+    open_[0] = 100.0
+    volume = rng.lognormal(15, 0.5, n)
+    dates = pd.date_range("2025-01-01", periods=n, freq="B")
+    return pd.DataFrame(
+        {"open": open_, "high": high, "low": low, "close": close, "volume": volume},
+        index=dates,
+    )
+
+
 def _generate_trending_ohlcv(n: int = 252, seed: int = 42) -> pd.DataFrame:
     """Generate data with strong uptrend."""
     rng = np.random.default_rng(seed)
@@ -185,12 +208,12 @@ class TestEntryScoring:
 
     def test_compression_scores_low(self):
         """Compression regime should score low and set warning flag."""
-        df = _generate_compression_ohlcv()
+        df = _generate_late_compression_ohlcv()
         engine = StrangleTimingEngine()
         score = engine.score_entry(df)
-        # Compression should either flag or score low
-        if score.compression_warning:
-            assert score.recommendation == "avoid"
+        # The compression fixture sets the warning flag, and the flag means avoid.
+        assert score.compression_warning
+        assert score.recommendation == "avoid"
 
     def test_scoring_is_deterministic(self):
         """Same data should produce same score every time."""
@@ -628,10 +651,9 @@ class TestStrangleTimingWithIVOverlay:
                 "vix_contango": True,
             },
         )
-        assert 0 <= boosted.total_score <= 100
-        # If baseline has any score, multiplier 1.3 should not lower it.
-        if baseline.total_score < 100 / 1.3:
-            assert boosted.total_score >= baseline.total_score - 1e-6
+        # The seeded baseline is above zero and below the clamp, so the whole multiplier shows.
+        assert 0 < baseline.total_score < 100 / 1.3
+        assert boosted.total_score == pytest.approx(baseline.total_score * 1.30)
 
     def test_iv_data_can_lower_score(self):
         """Negative IV environment should reduce the adjusted score."""
@@ -647,8 +669,9 @@ class TestStrangleTimingWithIVOverlay:
                 "vix_contango": False,
             },
         )
-        # Multiplier is 0.70 → adjusted ≤ baseline (allowing for the 0..100 clamp).
-        assert depressed.total_score <= baseline.total_score + 1e-6
+        # Multiplier is 0.70: a rank under 20 takes 0.20 off, a VIX above 30 takes 0.10 off.
+        assert baseline.total_score > 0
+        assert depressed.total_score == pytest.approx(baseline.total_score * 0.70)
 
     def test_iv_data_default_keys_when_missing(self):
         """Missing keys in iv_data should default to neutral values."""
@@ -658,9 +681,9 @@ class TestStrangleTimingWithIVOverlay:
         # Multiplier becomes 1.0 + 0.05 (contango) = 1.05.
         adjusted = engine.score_entry(df, iv_data={})
         baseline = engine.score_entry(df)
-        # Adjusted should be close to baseline * 1.05, modulo the [0,100] clamp.
-        if baseline.total_score < 100 / 1.05:
-            assert adjusted.total_score >= baseline.total_score - 1e-6
+        # The seeded baseline is above zero and below the clamp, so the whole 5% shows.
+        assert 0 < baseline.total_score < 100 / 1.05
+        assert adjusted.total_score == pytest.approx(baseline.total_score * 1.05)
 
     def test_recommendation_recomputed_from_adjusted_score(self):
         """Recommendation should be derived from the IV-adjusted score."""
@@ -686,7 +709,7 @@ class TestStrangleTimingWithIVOverlay:
 
     def test_compression_warning_overrides_recommendation(self):
         """Compression warning forces recommendation='avoid' even with high IV."""
-        df = _generate_compression_ohlcv()
+        df = _generate_late_compression_ohlcv()
         engine = StrangleTimingWithIV()
         adjusted = engine.score_entry(
             df,
@@ -697,8 +720,9 @@ class TestStrangleTimingWithIVOverlay:
                 "vix_contango": True,
             },
         )
-        if adjusted.compression_warning:
-            assert adjusted.recommendation == "avoid"
+        # The compression fixture sets the warning, which overrides the high IV.
+        assert adjusted.compression_warning
+        assert adjusted.recommendation == "avoid"
 
     def test_expansion_active_recommendation_path(self, monkeypatch):
         """Expansion-active branch in the IV overlay path."""

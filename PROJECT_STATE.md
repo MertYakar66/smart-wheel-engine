@@ -1,8 +1,9 @@
 # Project State
 
-**Last updated:** 2026-12-30 (close after #631, `main` at `8459829`: 169 files that nothing used are removed and
-the engine is unchanged; all 3,907 tests of the fast lane give the same result before and after. #628 is open:
-Codex found two small faults in it. Earlier, 2026-12-04: close after #621, `main` at `9a2bfd7`: the dashboard's `next` moves from 16.1.6 to
+**Last updated:** 2026-12-30 (close after #628, `main` at `6714aee`: the data manifest has its guard for private
+names, D40 point 19, with the two faults Codex named repaired; no `build` was run and no data changed. Earlier the
+same day: close after #631, `main` at `8459829`: 169 files that nothing used are removed and
+the engine is unchanged; all 3,907 tests of the fast lane give the same result before and after. Earlier, 2026-12-04: close after #621, `main` at `9a2bfd7`: the dashboard's `next` moves from 16.1.6 to
 16.4.6 with its lock file, for #620; on the desktop the install without install scripts, the type check, the
 lint and the build pass before and after; CI does not build the dashboard, and a merge installs nothing.
 Earlier, 2026-11-17: the update on #606 posted, on the Operator's yes to its text, and read back from
@@ -208,10 +209,13 @@ described here is no longer accurate.
 
 ## 0. Direction, handoff, and the restart record — read this first
 
-**Branches:** `main` is at `8459829` (2026-12-30). Others on `origin`:
-- `claude/cleanup-1-safety`, the pen's branch for #628, open.
-- `claude/remove-unused-files`, merged as #631; it goes on the Operator's word.
-- `claude/close-631`, the pen's branch for this record, while it is open.
+**Branches:** `main` is at `6714aee` (2026-12-30). Others on `origin`:
+- `claude/elastic-proskuriakova-c647e6`, the branch of #623, open since 2026-12-04.
+- `claude/project-restart-ai-agents-kot5jr`, the earlier pen's branch; everything on it is in `main`.
+- `claude/close-628`, the pen's branch for this record, while it is open.
+
+GitHub removes a branch by itself when its pull request merges (a setting of the repository). The branches of #628,
+#631 and #632 went that way on 2026-12-30; the record of #632 said wrongly that one of them waits for the Operator.
 
 D31 step 6 deleted the four data branches on 2026-10-09 (#559): `deep-history/bloomberg-raw`,
 `claude/daybot-bloomberg-pull`, `backup/drive-tier-c-2026-07-22` and `data/drive-migration`.
@@ -832,6 +836,18 @@ desktop's checkout still has the round 3 branch locally.
     request as a draft for that reason, as the prompt told it to; the pen marked it ready after the
     independent check. This change touches no Python file.
   - **Follow-ups proposed, none started:** under Proposed, below.
+- **The data manifest's guard (#628, merged 2026-12-30 as `6714aee`).** Clean-up package 1; D40 point 19.
+  - **Approval.** The Operator: "Yes, merge 628 once its checks are green, with its record update." (2026-12-30).
+  - **What it does.** `scripts/data_manifest.py` looks only into named folders and refuses the account and
+    credential names it knows. A rebuild stops, and changes nothing, when a listed file is missing or the old
+    manifest is damaged or lists a file twice. A file dropped on purpose takes its date along. Four pages that sent
+    a reader the wrong way are corrected; `docs/PRODUCTION_READINESS.md` opens with "Not cleared for real trades: #625
+    is open".
+  - **Checks.** The fast lane, compared test by test with `8459829`: 4,890 tests, 984 of them new, no other result
+    changed; the one failure is on `main` too, on the desktop only. CI: 9 of 9 on the head. Codex named two faults on
+    #630; after the repair its review of the head (`9db1e36`) found no major issues.
+  - **Open before any `build`:** some private-looking names still pass, `api_key2.txt` for example. The Operator
+    decides whether to refuse them too (`docs/deadlines.md`). #628's text lists the other limits.
 - **169 unused files removed (#631, merged 2026-12-30 as `8459829`).**
   - **Approval.** The Operator: "Our aim is to get rid of unused files". To the pen's plan and its question "Do
     you approve this plan and the removal of up to 179 unused files on a local branch?" they answered "Yes,
@@ -1038,12 +1054,10 @@ desktop's checkout still has the round 3 branch locally.
   7. **Card 2d's addendum**: done in #565 (above).
 - **Next action.**
   - **Now (2026-12-30).**
-    - **#628 is open** (the data manifest refuses private names it knows). CI is green. On #630 Codex named two
-      faults in `scripts/data_manifest.py`; the pen reproduced both on made-up data. A dated file dropped on purpose
-      leaves its old date in the manifest, and a path listed twice loses one row without a warning. `main` has both
-      today, and the real manifest has neither case. The repair waits for the Operator's word.
     - **Four more clean-up packages are ready on the desktop, not pushed:** tests that could not fail, unused code,
-      documents, and checks. They come one at a time, after #628.
+      documents, and checks. They come one at a time, each brought up to date with `main` first.
+    - **#623 is open:** a record of the desktop install of `next` 16.4.6, from 2026-12-04. The pen has not checked it.
+      Once it is checked, the dashboard's row in `docs/deadlines.md` may close.
   - **As of 2026-12-04, unchanged since.**
     - **#620 is answered on `main`** (#621, above). The issue stays open until the Operator or the Portfolio
       Manager closes it. What follows from it waits for the Operator's word (Proposed, below); the first is
@@ -1200,8 +1214,9 @@ desktop's checkout still has the round 3 branch locally.
   gone before the trash baseline. The Flex token is due before the Dashboard's next `update`,
   which pulls Flex.
 - **Authorized.**
+  - **The merge of #628 (2026-12-30):** the answer quoted under Done. Done: merged as `6714aee`, and this close.
   - **The removal of unused files (2026-12-30):** the three answers quoted under Done. Done: #631 merged as
-    `8459829`, and this close.
+    `8459829`, and its close.
   - **The plan for #620 (2026-12-03):** "Approve the plan", the Operator's answer to "Do you approve the plan
     for #620, the dashboard's upgrade to next 16.4.6?". The plan's last line, what the approval authorizes:
     "One change run by a desktop Executor session on its own branch and worktree: `next` 16.4.6 in

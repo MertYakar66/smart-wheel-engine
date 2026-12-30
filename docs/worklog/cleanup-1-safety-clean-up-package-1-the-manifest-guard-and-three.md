@@ -2,8 +2,9 @@
 id: cleanup-1-safety
 title: "Clean-up package 1: the manifest guard and three setup pages"
 kind: fix
-status: in-flight
+status: merged
 terminal: desktop
+pr: 628
 decisions: [D29, D31, D40]
 date: 2026-12-23
 headline: the data manifest covers only named folders and refuses the account and credential names it knows in them; the readiness page says the engine is not cleared for real trades; the laptop page no longer sends a reader to data that is not in git

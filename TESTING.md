@@ -345,24 +345,11 @@ Each pins the CORRECT behavior of a held audit finding (`docs/audits/HELD_FINDIN
 | `test_held_finding_hmm_bull_quiet.py` | F3 `[INV]`: a fitted state with negative mean return must NOT be labeled `bull_quiet`/up-sized 1.25× purely by within-window rank — `engine/regime_hmm.py` `_label_states`/`position_multiplier` |
 | `test_held_finding_iv_fallback_lookahead.py` | F4 `[INV]`: at a historical `as_of` with no PIT IV, the puts ranker must NOT silently substitute today's snapshot IV — `engine/wheel_runner.py:1671-1701` (missing `as_of is not None` guard) |
 
-### Data-feed shapes — what a new feed could send, and what the engine does with it
-
-Made-up files with one invented ticker, so these run without the data root. A plain test pins what the read path
-does right or, where its docstring says so, a known limit. An `xfail(strict)` test states behaviour the engine does
-not have today. There are 30, of three kinds: 25 where a shape is read, served or used wrongly; 4 for rules D40
-point 12 agreed but nobody built, where the engine sees that the data is stale or missing and falls back or says
-nothing (implied volatility, the interest rate, and the volatility index in two forms); and 1 for a proposed warning
-(R11 on an index level no market has printed). A test turns red the moment its change lands, and the marker is
-removed with that change. No `engine/` code changed with these tests.
+### A made-up market — for tests that need no data
 
 | File | Pins |
 |---|---|
-| `test_upcoming_fixtures.py` | The shared builders (`write_market`, `option_chain`, `rank`, `isolate_data_root`) and their own checks: the made-up folder ranks one model-priced row, the file layout round-trips through `get_ohlcv`, and a clean chain reaches the row as `market_mid`. |
-| `test_upcoming_option_chain_feed.py` | Option chains through the option-premium rail: a clean chain prices from the put quote; pins for shapes the rail cannot read (it falls back to the model and never raises); hypothesis properties of the accessors. `xfail(strict)`: quotes no market can show are served (prices in cents, a put above its strike, crossed, negative or one-sided quotes, duplicates whose file order decides the premium), and `list_option_expirations` raises on dates with a time zone. |
-| `test_upcoming_price_feed.py` | Bars, implied vol and rates: pins for rows out of order, exchange suffixes, no look-ahead from later bars, a header-only file, a missing column, a stale frontier and an absurd IV. `xfail(strict)`: duplicate bars at a seam, a correctly labelled file read through the rotated-label rename, realized vol used in place of implied on a unit error, and two changes D40 point 12 agreed but nobody built. |
-| `test_upcoming_event_feed.py` | Earnings dates and the lockout: ISO dates, ISO with a time and month-first dates lock the name out; a later date leaves it ranked. `xfail(strict)`: YYYYMMDD integers, timestamps with a time zone, and a file that mixes two date forms disarm the lockout today. |
-| `test_upcoming_vol_index_feed.py` | The volatility index and reviewer R11: an index above 25 fires R11. `xfail(strict)`: R11 says nothing when no index is stored, as NaN or as None (agreed in D40 point 12, not built), and gives no warning on a level no market has printed (0.30; proposed, not agreed). The level is handed to the reviewer; no feed is read. Asserts R11's note only, never a verdict. |
-| `test_upcoming_read_path_shapes.py` | More shapes of the read path: pins that a near-equal bar is served with its true close and that a bad date neither moves the price frontier nor invents a day. `xfail(strict)`: a placeholder in an integer date column, a date at UTC midnight, copies equal in price but not in volume, a row with an impossible date, and a correctly labelled refresh after the held rows. |
+| `test_upcoming_fixtures.py` | Builders of a made-up market with one invented ticker (`write_market`, `option_chain`, `rank`, `isolate_data_root`) and their own checks: the folder ranks one model-priced row, the file layout round-trips through `get_ohlcv`, and a clean chain reaches the row as `market_mid`. The tests of the shapes a new data feed could send come later, as their own change (`docs/deadlines.md`). |
 
 ## Running tests
 

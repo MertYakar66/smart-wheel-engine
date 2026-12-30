@@ -181,7 +181,10 @@ def live_frontier_note(manifest_path: Path) -> str | None:
             )
     if not notes:
         return None
-    return "; ".join(notes) + " (rebuild the manifest: python scripts/data_manifest.py build)"
+    return "; ".join(notes) + (
+        " (the manifest is rebuilt only on the Operator's word, with the private-files guard:"
+        " D29's amendment of 2026-11-17, D40 point 19)"
+    )
 
 
 def parse_deadlines(text: str) -> list[list[str]]:

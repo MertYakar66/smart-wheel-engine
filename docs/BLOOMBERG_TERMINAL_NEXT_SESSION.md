@@ -20,7 +20,7 @@ Authored 2026-06-27, after Phase 1 of the wiring campaign landed (#354 carry-q,
 2. Repo venv active: `.venv\Scripts\python.exe` (has `xbbg`, pandas).
 3. Confirm connectivity: `python -c "from xbbg import blp; print(blp.bdp('AAPL US Equity','PX_LAST'))"` returns a price.
 4. **FLDS-verify every mnemonic** in the Terminal (`FLDS <field>`) before a large pull — Bloomberg renames fields.
-5. Work on a branch; the pulled CSVs land in `data/bloomberg/` **under the data root** (`SWE_DATA_ROOT`, D31 — the desktop, never git). After the pull: `python scripts/data_manifest.py build --root <root>` and commit `data/DATA_MANIFEST.json`; the data itself is never committed (`docs/DATA_POLICY.md` §5).
+5. Work on a branch; the pulled CSVs land in `data/bloomberg/` **under the data root** (`SWE_DATA_ROOT`, D31 — the desktop, never git). After the pull, the manifest is rebuilt only on the Operator's word, with its private-files guard (D29's amendment of 2026-11-17, D40 point 19; `docs/DATA_POLICY.md` §5); the data itself is never committed.
 
 ---
 
@@ -57,7 +57,7 @@ engine ranks against current data, and pay the coupled re-baseline once.
 - Treasury curve is already current (1994→2026); liquidity / vol-indices can be extended via `scripts/pull_liquidity.py` / `scripts/pull_vol_indices.py` if you want them at the new frontier.
 
 ### 1d. Post-pull — re-baseline + frontier bump (code, after the pull)
-This is the coupled tail the agent runs once the new CSVs are under the data root and the manifest is rebuilt and committed (`python scripts/data_manifest.py build`, then commit `data/DATA_MANIFEST.json` — never the CSVs; D31):
+This is the coupled tail the agent runs once the new CSVs are under the data root and, on the Operator's word, the manifest is rebuilt with its private-files guard and committed (`docs/DATA_POLICY.md` §5; never the CSVs, D31):
 1. Re-pin the 4 regression snapshots: `python -m backtests.regression.<sNN> --update-snapshot` for `s27_ivpit_24t_100k`, `s32_friction_24t_1m`, `s34_universe_100t_1m`, `s35_oos_24t_100k` (S34 ≈ 2 h). Verify input-SHAs change **only** by the intended files.
 2. Bump `EXPECTED_FRONTIER` in the preflight env-guard and re-derive `UNIVERSE_100`.
 3. Re-pick the W16/W30 earnings-window test names **only if the frontier moved them**.

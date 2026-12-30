@@ -368,7 +368,7 @@ def test_build_carries_ledger_metadata_over(tmp_path, git_repo_with_data, capsys
     assert by_path["data/bloomberg/deep/slice.csv.gz"]["git_source"] == "git:data-branch"
 
 
-def test_build_records_the_data_frontier_and_keeps_it_when_the_file_is_gone(tmp_path, capsys):
+def test_build_records_the_data_frontier_and_drops_it_with_its_file(tmp_path, capsys):
     root = _make_root(tmp_path)
     (root / "data" / "bloomberg" / "sp500_ohlcv.csv").write_bytes(
         b"date,ticker,close\n2026-01-02,AAPL,1\n2026-03-05,AAPL,2\n2026-02-01,MSFT,3\n"
@@ -380,7 +380,11 @@ def test_build_records_the_data_frontier_and_keeps_it_when_the_file_is_gone(tmp_
     assert frontier == {
         "prices": {"path": "data/bloomberg/sp500_ohlcv.csv", "last_date": "2026-03-05"}
     }
-    # a rebuild from a root without the dated file keeps the recorded frontier
+    # a rebuild without the dated file stops and changes nothing; dropped on purpose, its date goes too
+    before = out.read_bytes()
     (root / "data" / "bloomberg" / "sp500_ohlcv.csv").unlink()
-    assert dm.main(["build", "--root", str(root), "--out", str(out)]) == 0
-    assert json.loads(out.read_text())["frontier"] == frontier
+    assert dm.main(["build", "--root", str(root), "--out", str(out)]) == 2
+    assert out.read_bytes() == before
+    assert dm.main(["build", "--root", str(root), "--out", str(out), "--drop-absent"]) == 0
+    assert "dropped 1 frontier date(s)" in capsys.readouterr().out
+    assert "frontier" not in json.loads(out.read_text())

@@ -12,9 +12,6 @@ read as current reference. Subdirectories are named by archive date
 |---|---|---|
 | `2026-05/OptionsEngine.txt` | repo root | A narrative end-to-end usage walkthrough. It is a point-in-time document, not maintained; a paired accuracy audit of it is preserved at `archive/2026-05/optionsengine_audit_2026-05-17.md`. Archived rather than kept at the orientation root. |
 | `2026-05/ARCHITECTURE.md` | `docs/` | Describes a planned `src/`-based module layout (`src/data`, `src/models`, `src/execution`, …) that does not match the actual repository tree. Superseded as the architecture reference by `MODULE_INDEX.md`. |
-| `2026-05/DATA_COLLECTION_REPORT.md` | `docs/` | A dated data-collection phase report (2026-03-22) describing the collection effort as in progress. The phase is complete; the report is no longer current. |
-| `2026-05/bloomberg_excel_extractor.bas` | `scripts/` | V1 of the Bloomberg Excel VBA extractor. V2 explicitly self-describes as a "FIXED VERSION with longer wait times"; `docs/bloomberg_refresh_runbook.md` is the live path. |
-| `2026-05/download_ohlcv.py` | `scripts/` | An early yfinance OHLCV downloader. Superseded by `scripts/download_yf_ohlcv.py`, which adds multi-index header cleanup. |
 
 See `DECISIONS.md` D14 for the restructure rationale.
 
@@ -48,9 +45,6 @@ engine SHA they were captured against.
 | Archived file | Original path | Reason |
 |---|---|---|
 | `2026-06/DATA_SPECIFICATION.md` | `docs/` | Aspirational partitioned-Parquet data-layer design (2026-03-19) that self-declares it does not match on-disk reality. The current authorities are `docs/DATA_POLICY.md` (procedures + tiers) and `docs/DATA_INVENTORY.md` (verified census). |
-| `2026-06/pull.bat` | repo root | Windows double-click launcher (stash → pull `origin/main` → restore). Zero code or doc references; the operator confirmed it is not part of the live workflow (agent sessions + the documented Python entry points are). |
-| `2026-06/pull_branch.bat` | repo root | Windows double-click launcher for checking out a feature branch (edit-in-file branch name; its default pointed at a long-dead branch). Same non-use rationale as `pull.bat`. |
-| `2026-06/fetch_data.bat` | repo root | Windows double-click launcher wrapping `theta_health_check` + `theta_backfill`. The documented Theta workflow (`docs/THETA_INSTRUCTIONS.md`) invokes the Python scripts directly. |
 
 See `DECISIONS.md` D27 for the restructure rationale.
 
@@ -65,24 +59,10 @@ in the same commit as each move.
 
 | Archived file | Original path | Reason |
 |---|---|---|
-| `2026-05/CODE_REVIEW_2026-05-30.md` | `docs/` | Dated code-review findings ledger; decisions it produced live in `DECISIONS.md` D20+. Sole citation was CHANGELOG narrative. |
-| `2026-05/ENGINE_BACKTEST_S32_REBASELINE_POST260.md` | `docs/` | Post-#260 snapshot re-baseline record; superseded as snapshot provenance by the 2026-06-06 re-pin (#338). |
-| `2026-05/ENGINE_BACKTEST_S34_REBASELINE_POST260.md` | `docs/` | Same wave as the S32 re-baseline; superseded as snapshot provenance by the 2026-06-06 re-pin (#338). |
-| `2026-05/HEAVY_NEWS_CALIBRATION_REVERIFY.md` | `docs/` | HT-C heavy-verify report (2026-05-30), complete; worklog-only citations. |
-| `2026-05/HEAVY_PERSONA_WALKTHROUGH.md` | `docs/` | HT-A persona walkthrough report (2026-05-30), complete; findings triaged at merge. |
-| `2026-05/HEAVY_PIT_REALISM.md` | `docs/` | HT-B PIT-realism report (2026-05-30), complete; its committed driver stays under `docs/verification_artifacts/`. |
 | `2026-05/REPO_EFFICIENCY_AUDIT.md` | `docs/` | Repo-efficiency audit whose executable output became `docs/REPO_MAP.md` (the live router); safe tier executed 2026-05-30. |
-| `2026-05/REVERIFICATION_REPORT_2026-05-26.md` | `docs/` | Dated re-verification report; durable content carried into `docs/USAGE_TEST_LEDGER.md` per its own text. |
 | `2026-06/ADVERSARIAL_WEAKNESS_REVIEW_2026-06-15.md` | `docs/` | Self-declared point-in-time 9-dimension adversarial review; fixes shipped separately (2026-06/07 remediation waves). |
 | `2026-06/DATA_ACQUISITION_PLAN_2026-06-14.md` | `docs/` | Dated Bloomberg-lab pull compilation; live pull-side plan is `docs/DATA_ACQUISITION_ROADMAP.md` + `docs/BLOOMBERG_PULL_LIST.md`. |
-| `2026-06/DATA_FIX_2026-06-28_OHLCV_SPLIT_SCALE_439.md` | `docs/` | Completed OHLCV split-scale fix record (#439); splice work closed by the 2026-07 remediation campaign (#472). |
 | `2026-06/DATA_LAYER_ACTIVATION_ROADMAP.md` | `docs/` | Data-layer activation plan; landed as PRs #332-#337. Design contract survives in `docs/DATA_LAYER_DEEP_READ_DESIGN.md`. |
-| `2026-06/ENGINE_TOP20_VALIDATION_2026-06-17.md` | `docs/` | Completed top-20 validation report ("all claims SURVIVED"); zero inbound references. |
-| `2026-06/ENGINE_TRADER_STRESS_TEST_2026-06-15.md` | `docs/` | Role-played trader stress test; crisis-overconfidence theme carried forward by later cited studies (W3/W6, R11/D23). |
-| `2026-06/HEAVY_VERIFY_2026-06-29_R11_REFINEMENT.md` | `docs/` | Verdict-negative R11 refinement study (#442 band-split — outcome: keep R11 unchanged, no static carve-out). |
-| `2026-06/HEAVY_VERIFY_FINDINGS_2026-06-09.md` | `docs/` | Dated heavy-verify findings register; fixes shipped in #405-#410 wave. |
-| `2026-06/THETA_PULL_DATA_LOG.md` | `docs/` | Theta pull log, complete 2026-06-17; canonical inventory is `docs/DATA_INVENTORY.md`. |
-| `2026-06/VNV_CAMPAIGN_2026-06-01.md` | `docs/` | Read-only V&V sweep report (2026-06-01), complete; worklog-only citations. |
 | `2026-06/bloomberg_refresh_runbook.md` | `docs/` | Pre-salvage Bloomberg refresh runbook (2026-06-08 batch decision); salvage completed 2026-07-04 (#477), data current census in `docs/DATA_POLICY.md` §5. |
 | `2026-07/DATA_SUFFICIENCY_REVIEW_2026-07-21.md` | `docs/` | Dated pull-vs-wire-vs-blocked data-sufficiency review (2026-07-21), complete; worklog-only citations. |
 
@@ -97,4 +77,23 @@ live-surface references were updated in the same commit as each move.
 | `2026-09/PROJECT_STATE_WIP_2026-05_to_2026-07.md` | `PROJECT_STATE.md` §3 | The dated May–July 2026 "Work in progress" narrative (≈500 lines, newest-first), moved verbatim so the live state doc carries only the items still open. |
 | `2026-09/NEWS_REDESIGN_CAMPAIGN.md` | `docs/` | Tracking doc of the 2026-05 news-architecture campaign (D18 severance + structured layers). Superseded 2026-09-16 when every news implementation was removed (D29); kept as the record of what was tried. |
 | `2026-09/TRADINGVIEW_MCP_INTEGRATION.md` | `docs/` | Design contract for the MCP-driven chart provider (D12/D13). The provider, its `tv`-CLI client and the analyst workspace were removed 2026-09-17 (D30); kept as the design record. |
-| `2026-09/tradingview-research-2026-05-23-xom-1d-chart-read.md` | `tradingview/research/` | The only research note the analyst workspace produced; archived with the workspace. |
+
+## 2026-12-30 — unused files removed from the current version
+
+169 files that no program, test, automatic check or open plan uses were removed. Git keeps every one of
+them. Older reports, the change log and work notes still name some of them. To read such a file, use the
+last commit of `main` that holds it:
+
+```
+git show 73cacace:<path>
+git ls-tree -r --name-only 73cacace -- <folder>
+```
+
+| Removed | Files | What they were |
+|---|---|---|
+| `docs/verification_artifacts/`: 39 files of `campaign_2026-05-31/`, all of `brain_audit_2026-06-11/`, `efix_ab_2026-06-10/`, `real_premium_rail_audit_2026-06-27/`, `s402_drift_attribution_2026-06-28/`, `skew_edge_selection_2026-06-28/`, `vnv_2026-06-01/`, and the loose files with their readme | 105 | Scripts and outputs of finished checks. |
+| `docs/`: seven `HEAVY_VERIFY_2026-05-31_*` reports (I2, I3, I4, I5, I8, I10 and the I11 specification), `HEAVY_R10_STRICT_SCALE.md`, `PHASE1_E_TRIO_EXECUTION_SPEC.md`, `THETA_INSTRUCTIONS.md`, `THETA_LARDER_SCOPE.md`, `THETA_PULL_AUDIT_2026-06-15.md`, `audits/SURVIVORSHIP_DELTA_2026-07-15.md` | 13 | Finished reports and plans. `docs/THETA_USAGE.md` is the Theta guide. |
+| `scripts/`: the Excel way of pulling Bloomberg data (`*_formulas.txt`, the `.vba` and `.bas` files, `bloomberg_smoke.py`, `process_bloomberg_exports.py`), `download_yf_ohlcv.py`, `download_yf_options.py`, `transaction_costs_demo.py`, `vnv_funnel_tier_report.py` | 14 | Replaced by the `pull_*.py` scripts, or finished. |
+| `staging/`: `blue_chips/`, `casy/`, `currency_refresh/`, `dividend_pit/`, `per_name/pull_snapshot_bdp.py`, `short_interest/` | 12 | One-time pulls that are in the dataset, and older copies of scripts in `scripts/`. |
+| `dashboard/src/components/ui/`: `badge`, `card`, `input`, `scroll-area` | 4 | Screen parts that no screen used. |
+| `archive/` | 21 | Old reports and start files that no current file named. Their rows are gone from the tables above. |

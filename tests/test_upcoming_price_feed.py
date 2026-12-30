@@ -11,7 +11,10 @@ rotated one is expected) through ``MarketDataConnector`` and the real puts
 ranker. Builders: ``tests/test_upcoming_fixtures.py``.
 
 ``xfail(strict=True)`` marks a defect or a planned change at ``f81f8e7``
-(2026-11-24); each marker comes off with its fix. Two of them are
+(2026-11-24); each marker comes off with its fix. A refusal counts only with
+its own reason, so a drop for something else cannot satisfy one. Two of them
+are planned changes, not reading errors: the engine sees that the data is stale
+or missing, and then falls back. They are
 D40 point 12's own words for what lands "before the first live rank on new
 data": "A name on stale implied volatility drops, with a reason, rather than use
 the snapshot" and "A refusal in place of the 5% rate fallback". The dated-``as_of``
@@ -21,6 +24,8 @@ case of the snapshot-IV fallback is already pinned by
 
 from __future__ import annotations
 
+import re
+
 import pandas as pd
 import pytest
 
@@ -28,6 +33,7 @@ from engine.data_connector import MarketDataConnector
 from tests.test_upcoming_fixtures import (
     TICKER,
     bars,
+    drop_reasons,
     drops_for,
     fundamentals,
     isolate_data_root,
@@ -39,6 +45,8 @@ from tests.test_upcoming_fixtures import (
 )
 
 _KEY = ("spot", "strike", "premium", "iv", "ev_dollars", "prob_profit")
+_NAMES_IV = re.compile(r"\biv\b|implied vol")
+_NAMES_RATE = re.compile(r"\brates?\b|treasury")
 
 
 @pytest.fixture
@@ -223,6 +231,8 @@ def test_a_live_rank_never_prices_with_realized_vol_in_place_of_implied(folder):
     out = rank(market, live=True)
     if len(out):
         assert out.iloc[0]["iv"] != pytest.approx(0.15), "priced with realized vol (15%)"
+    else:
+        assert _NAMES_IV.search(drop_reasons(out)), "dropped, but not for its implied volatility"
 
 
 def test_a_live_rank_prices_with_the_implied_series_when_it_is_in_percent(folder):
@@ -260,7 +270,8 @@ def test_a_live_rank_drops_a_name_on_stale_implied_vol(folder):
     )
     out = rank(market, live=True)
     assert len(out) == 0, f"priced with iv={out.iloc[0]['iv'] if len(out) else None}"
-    assert drops_for(out), "the drop must carry a reason"
+    why = drop_reasons(out)
+    assert _NAMES_IV.search(why) and "stale" in why, f"dropped for another reason: {why!r}"
 
 
 @pytest.mark.xfail(
@@ -276,7 +287,8 @@ def test_a_live_rank_refuses_when_no_rate_is_known(folder):
     live = last_business_day()
     out = rank(write_market(folder, end=live, with_treasury=False), live=True)
     assert len(out) == 0, "priced with the 5% fallback rate"
-    assert drops_for(out), "the refusal must carry a reason"
+    why = drop_reasons(out)
+    assert _NAMES_RATE.search(why), f"refused for another reason: {why!r}"
 
 
 def test_a_live_rank_with_a_rate_file_prices(folder):

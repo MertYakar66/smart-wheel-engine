@@ -411,8 +411,9 @@ class TestIVHistoryLoader:
         df = load_bloomberg_iv_history("AAPL", sample_iv_history_csv / "iv_history")
 
         # Bloomberg gives as percentage (20-35), should be normalized to 0.20-0.35
-        assert df["iv_atm_30d"].max() < 1.0
-        assert df["iv_atm_30d"].min() > 0.0
+        source = pd.read_csv(sample_iv_history_csv / "iv_history" / "AAPL.csv")
+        expected = source["30DAY_IMPVOL_100.0%MNY_DF"].to_numpy() / 100.0  # divided once
+        assert df["iv_atm_30d"].to_numpy() == pytest.approx(expected)
 
     def test_compute_iv_rank(self, sample_iv_history_csv):
         """IV rank should be between 0 and 1."""
@@ -452,9 +453,10 @@ class TestRatesLoader:
 
         # Bloomberg gives 4.5-5.5 percentage, should be 0.045-0.055
         rate_cols = [c for c in df.columns if c.startswith("rate_")]
-        assert rate_cols, "no rate_ column: nothing to check"
-        for col in rate_cols:
-            assert df[col].max() < 1.0
+        assert rate_cols == ["rate_3m"]  # the one yield column of the sample
+        source = pd.read_csv(sample_rates_csv / "rates" / "treasury_yields.csv")
+        expected = source["PX_LAST"].to_numpy() / 100.0  # divided once
+        assert df["rate_3m"].to_numpy() == pytest.approx(expected)
 
     def test_get_current_rate(self, sample_rates_csv):
         """Should return most recent rate."""

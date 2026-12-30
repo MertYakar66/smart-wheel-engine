@@ -1,6 +1,8 @@
 # Project State
 
-**Last updated:** 2026-12-30 (close after #628, `main` at `6714aee`: the data manifest has its guard for private
+**Last updated:** 2026-12-30 (close after #634, `main` at `c46980f`: 20 tests that could never fail now can, and the
+engine is unchanged; the record of the dashboard's install, #623, is in. Earlier the
+same day: close after #628, `main` at `6714aee`: the data manifest has its guard for private
 names, D40 point 19, with the two faults Codex named repaired; no `build` was run and no data changed. Earlier the
 same day: close after #631, `main` at `8459829`: 169 files that nothing used are removed and
 the engine is unchanged; all 3,907 tests of the fast lane give the same result before and after. Earlier, 2026-12-04: close after #621, `main` at `9a2bfd7`: the dashboard's `next` moves from 16.1.6 to
@@ -209,13 +211,15 @@ described here is no longer accurate.
 
 ## 0. Direction, handoff, and the restart record — read this first
 
-**Branches:** `main` is at `6714aee` (2026-12-30). Others on `origin`:
-- `claude/elastic-proskuriakova-c647e6`, the branch of #623, open since 2026-12-04.
+**Branches:** `main` is at `c46980f` (2026-12-30). Others on `origin`:
+- `claude/elastic-proskuriakova-c647e6`, the branch of #623; its record comes in with this close.
+- `claude/quote-counter-check`, a counter of option quotes for Codex to read; it has no pull request and is not
+  for merging.
 - `claude/project-restart-ai-agents-kot5jr`, the earlier pen's branch; everything on it is in `main`.
-- `claude/close-628`, the pen's branch for this record, while it is open.
+- `claude/close-after-634`, the pen's branch for this record, while it is open.
 
 GitHub removes a branch by itself when its pull request merges (a setting of the repository). The branches of #628,
-#631 and #632 went that way on 2026-12-30; the record of #632 said wrongly that one of them waits for the Operator.
+#631, #632 and #634 went that way on 2026-12-30; the record of #632 said wrongly that one of them waits for the Operator.
 
 D31 step 6 deleted the four data branches on 2026-10-09 (#559): `deep-history/bloomberg-raw`,
 `claude/daybot-bloomberg-pull`, `backup/drive-tier-c-2026-07-22` and `data/drive-migration`.
@@ -836,6 +840,22 @@ desktop's checkout still has the round 3 branch locally.
     request as a draft for that reason, as the prompt told it to; the pen marked it ready after the
     independent check. This change touches no Python file.
   - **Follow-ups proposed, none started:** under Proposed, below.
+- **Tests that can fail (#634, merged 2026-12-30 as `c46980f`).** Clean-up package 2.
+  - **Approval.** The Operator: "Yes, merge both", to "Merge pull request 634 and its record update into main?", and
+    "Yes, merge package 2 (pull request 634) with its record update." (2026-12-30).
+  - **What it does.** 20 test files held a check that could never fail or that passed on an empty table; now each can
+    fail. One more broke on Windows and now runs there. Three tests now say "skipped" where there is no data; before,
+    they passed without checking anything. No engine, data or script file is changed.
+  - **Checks.** The fast lane: 4,890 tests, as on `6714aee`; none fails (4,607 pass, 277 are skipped, 6 are expected
+    failures), where one failed before, on Windows only. CI: 9 of 9 on the head. Codex failed five earlier versions
+    on #630 and passed the merged one (`9888599`). Not run: the backtest regression lane and the tests that need the
+    data.
+  - **Set aside.** Five more repaired files and new tests of the shapes a data feed could send, each for a review of
+    its own (`docs/deadlines.md`).
+- **The dashboard's packages are installed (#623).** On 2026-12-04 the desktop's main clone, where the dashboard runs,
+  got `next` 16.4.6 from the lock file without install scripts. The pen checked the record's facts on 2026-12-30; its
+  row in `docs/deadlines.md` is closed. The dashboard was not started. The record is
+  `docs/worklog/dashboard-install-the-desktop-install-of-next-16-4-6.md`.
 - **The data manifest's guard (#628, merged 2026-12-30 as `6714aee`).** Clean-up package 1; D40 point 19.
   - **Approval.** The Operator: "Yes, merge 628 once its checks are green, with its record update." (2026-12-30).
   - **What it does.** `scripts/data_manifest.py` looks only into named folders and refuses the account and
@@ -1054,10 +1074,15 @@ desktop's checkout still has the round 3 branch locally.
   7. **Card 2d's addendum**: done in #565 (above).
 - **Next action.**
   - **Now (2026-12-30).**
-    - **Four more clean-up packages are ready on the desktop, not pushed:** tests that could not fail, unused code,
-      documents, and checks. They come one at a time, each brought up to date with `main` first.
-    - **#623 is open:** a record of the desktop install of `next` 16.4.6, from 2026-12-04. The pen has not checked it.
-      Once it is checked, the dashboard's row in `docs/deadlines.md` may close.
+    - **Three more clean-up packages are ready on the desktop, not pushed:** unused code, documents, and checks. They
+      come one at a time, each brought up to date with `main` first.
+    - **Stored option prices on another scale than the stock price** (approved, under Authorized). In 14 stocks, among
+      them NVDA, CSX, HON and GE, about 16,000 of 293,632 stock-days (5.4%) do not fit. The quotes are sound; the price
+      file is adjusted for every split, stock dividend and spin-off, and the engine adjusts the quotes for the rows
+      named "Stock Split" only. On seven past days such prices gave covered calls a far too high expected value and
+      took 60 of the 70 top-ten places. Until it is repaired, do not rely on a past covered-call or strangle ranking that used stored
+      prices (`premium_source` is `market_mid`). Among short puts it was 1 of 252. The backtest replays use calculated
+      prices and are not affected.
   - **As of 2026-12-04, unchanged since.**
     - **#620 is answered on `main`** (#621, above). The issue stays open until the Operator or the Portfolio
       Manager closes it. What follows from it waits for the Operator's word (Proposed, below); the first is
@@ -1214,7 +1239,13 @@ desktop's checkout still has the round 3 branch locally.
   gone before the trash baseline. The Flex token is due before the Dashboard's next `update`,
   which pulls Flex.
 - **Authorized.**
-  - **The merge of #628 (2026-12-30):** the answer quoted under Done. Done: merged as `6714aee`, and this close.
+  - **The merge of #634 (2026-12-30):** the answers quoted under Done. Done: merged as `c46980f`, and this close, which
+    brings in #623.
+  - **The engine refuses option prices on the wrong scale (2026-12-30):** "Approve", to "Do you approve the task to make
+    the engine refuse wrong-scale option prices?", and "Yes, you may edit engine/wheel_runner.py and
+    engine/data_connector.py for the approved task about wrong-scale option prices, only on its task branch and through
+    a pull request. The merge needs my separate yes." Not done yet.
+  - **The merge of #628 (2026-12-30):** the answer quoted under Done. Done: merged as `6714aee`, and its close.
   - **The removal of unused files (2026-12-30):** the three answers quoted under Done. Done: #631 merged as
     `8459829`, and its close.
   - **The plan for #620 (2026-12-03):** "Approve the plan", the Operator's answer to "Do you approve the plan
@@ -1412,9 +1443,9 @@ desktop's checkout still has the round 3 branch locally.
     and the label, in the same PR. Merged as #580 (`e042f5b`).
 - **Proposed, not authorized.**
   - **Follow-ups from #621 (2026-12-04), none started.**
-    1. *The installed packages.* A merge installs nothing. A checkout the dashboard runs from needs its
-       packages installed again before it runs, and its pages looked at once. The step is the Operator's and
-       the Dashboard terminal's; the pen prepares a plan on the Operator's word.
+    1. *The installed packages.* Installed on 2026-12-04 (#623, under Done). Still open: the dashboard's pages
+       looked at once with 16.4.6. The step is the Operator's and the Dashboard terminal's; the pen prepares a
+       plan on the Operator's word.
     2. *Ruff over the whole repository.* `CLAUDE.md` §4 step 5 and §9 name `ruff check .` and
        `ruff format --check .`; CI lints seven folders. Outside them ruff reports 410 findings and 72 files
        (ruff 0.15.16). Either the rule-book lines name CI's folders, or the other folders are cleaned or

@@ -14,6 +14,13 @@ Format: `Added` / `Changed` / `Fixed` / `Deprecated` / `Docs` /
 
 ---
 
+## 2026-12-30 — the close after #634 (desktop)
+
+**Docs** — `PROJECT_STATE.md`: `main` at `c46980f`; #634's tests recorded under Done with their checks; #623's record of
+the dashboard's install comes in. `docs/deadlines.md`: the dashboard's row is closed; three open points are named: the
+14 stocks whose stored option prices do not fit the stock price, three short price histories, and Berkshire's option
+prices, which the engine never finds. The worklog fragments for #634 and #623 are marked merged.
+
 ## 2026-12-30 — the close after #628 (desktop)
 
 **Docs** — `PROJECT_STATE.md`: `main` at `6714aee`; #628's guard recorded under Done with its checks and what is open
@@ -43,8 +50,8 @@ module itself. No calculation, data read or model changes.
 
 ## 2026-12-23 — clean-up package 2: honest tests (desktop)
 
-**Fixed** — 21 test files where a check could never fail or passed on an empty table, and one that broke on
-Windows. Four more repaired files, and new tests of the shapes a data feed could send, are set aside for a review of
+**Fixed** — 20 test files where a check could never fail or passed on an empty table, and one that broke on
+Windows. Five more repaired files, and new tests of the shapes a data feed could send, are set aside for a review of
 their own (`docs/deadlines.md`).
 
 ## 2026-12-23 — clean-up package 1: safety (desktop)
@@ -62,6 +69,15 @@ read or that lists a file twice. Its tests are
 the validation phase contradicts. `docs/LAPTOP_SETUP.md`, `docs/DATA_POLICY.md`,
 `docs/BLOOMBERG_TERMINAL_NEXT_SESSION.md` and the hint in `scripts/session_open.py` no longer send a reader to
 data that is not in git, to a lapsed subscription, or to a routine manifest `build`.
+
+## 2026-12-04 — `next` 16.4.6 installed where the dashboard runs (desktop)
+
+**Infra** — the repository's main clone on the Operator's desktop, the checkout the dashboard runs from, is
+fast-forwarded to `main` (`73cacac`), and its dashboard packages are installed again from the lock file with
+`npm ci --ignore-scripts` (#620, after #621). `next` is 16.4.6 there. The `better-sqlite3` binary was carried
+over and loads; the type check, the lint and the build pass. No tracked file changed, no install script ran,
+and the dashboard was not started. The record is
+`docs/worklog/dashboard-install-the-desktop-install-of-next-16-4-6.md`.
 
 ## 2026-12-04 — the close after #621 (desktop)
 

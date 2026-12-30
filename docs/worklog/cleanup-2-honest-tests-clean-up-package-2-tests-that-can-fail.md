@@ -2,11 +2,12 @@
 id: cleanup-2-honest-tests
 title: "Clean-up package 2: tests that can fail"
 kind: verification
-status: in-flight
+status: merged
 terminal: desktop
+pr: 634
 decisions: [D29]
 date: 2026-12-23
-headline: 21 test files repaired where a check could never fail or passed on nothing, and one that broke on Windows; the tests of data-feed shapes and four more repaired files come later, on their own
+headline: 20 test files repaired where a check could never fail or passed on nothing, and one that broke on Windows; the tests of data-feed shapes and five more repaired files come later, on their own
 surface: [tests/, docs/deadlines.md]
 ---
 
@@ -31,8 +32,8 @@ there. One file broke on Windows because it wrote its fixtures in the PC's own t
 - **After Codex's first check.** Three of these checks still accepted a wrong result: a rate divided by 100 twice, a 5%
   bonus that was never added, and one bound in place of two. Each now names the exact result. Three neighbours with
   the same weakness (the volatility loader, the 1.30 and the 0.70 multiplier) are repaired too.
-- **Another sample in three files.** The heavy-tail test and two compression tests use other made-up prices than on
-  `main`, and one test of call rolls asks on a later day: with the old ones the check was never reached.
+- **Another sample in two files.** The heavy-tail test and two compression tests use other made-up prices than on
+  `main`: with the old ones the check was never reached.
 
 ## Evidence
 
@@ -50,12 +51,14 @@ there. One file broke on Windows because it wrote its fixtures in the PC's own t
   - some formats of an earnings date (a number such as 20260115, a time with a zone) switch the earnings lockout off;
   - option quotes no market can show (prices in cents, a bid above the ask, one side missing) are accepted and priced.
     This one could also touch the quotes held today: nobody has counted yet whether they hold such rows.
-- **Four repaired files are set aside too,** and are here as they are on `main`. A second Codex reviewer found faults
-  in three of them, and one in the made-up market the fourth needs (#630, message 7). The repaired versions are on the
+- **Five repaired files are set aside too,** and are here as they are on `main`. A second Codex reviewer found faults
+  in four of them, and one in the made-up market the fifth needs (#630, messages 7 and 8). The repaired versions are on the
   same desktop branch and at `c5e1e04` in #634:
   - `tests/test_theta_connector_v3.py`: a call's volatility in place of the put's, or swapped wings, would pass;
   - `tests/test_external_data_edgar.py`: a limiter that notes the time before it sleeps would pass;
   - `tests/test_risk_manager.py`: the expected failure accepts any failed assertion, not only the one it names;
+  - `tests/test_wheel_tracker_suggest_call_rolls.py`: it asks on another day, and so leaves out the old day's case, in
+    which no roll beats holding;
   - `tests/test_consume_ranker_row_anchor.py`, with `tests/test_upcoming_fixtures.py`: a comment there named the wrong
     spot when a caller brings its own prices. Until they return, the EV-floor check passes on nothing where there is
     no data.

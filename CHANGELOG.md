@@ -54,6 +54,15 @@ the validation phase contradicts. `docs/LAPTOP_SETUP.md`, `docs/DATA_POLICY.md`,
 `docs/BLOOMBERG_TERMINAL_NEXT_SESSION.md` and the hint in `scripts/session_open.py` no longer send a reader to
 data that is not in git, to a lapsed subscription, or to a routine manifest `build`.
 
+## 2026-12-04 — `next` 16.4.6 installed where the dashboard runs (desktop)
+
+**Infra** — the repository's main clone on the Operator's desktop, the checkout the dashboard runs from, is
+fast-forwarded to `main` (`73cacac`), and its dashboard packages are installed again from the lock file with
+`npm ci --ignore-scripts` (#620, after #621). `next` is 16.4.6 there. The `better-sqlite3` binary was carried
+over and loads; the type check, the lint and the build pass. No tracked file changed, no install script ran,
+and the dashboard was not started. The record is
+`docs/worklog/dashboard-install-the-desktop-install-of-next-16-4-6.md`.
+
 ## 2026-12-04 — the close after #621 (desktop)
 
 **Docs** — `PROJECT_STATE.md`: `main` at `9a2bfd7`; #620's upgrade recorded under Done, with its checks, what

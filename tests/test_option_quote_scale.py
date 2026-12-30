@@ -144,11 +144,30 @@ def test_a_quote_on_another_scale_is_refused(kind, scale, conn):
 
 
 @KINDS
-def test_premiums_in_cents_are_refused(kind, conn):
-    ranked = _rank(kind, conn(_quotes(unit=100.0)))
+@pytest.mark.parametrize("unit", [100.0, 10.0, 0.1, 0.01])
+def test_premiums_in_a_wrong_unit_are_refused(kind, unit, conn):
+    ranked = _rank(kind, conn(_quotes(unit=unit)))
     assert len(ranked)
     for leg in _legs(kind):
         assert set(ranked[f"{leg}premium_check"]) == {"refused_scale"}
+
+
+@pytest.mark.parametrize("strikes", [3, 5, 40])
+@pytest.mark.parametrize(("unit", "fits"), [(1.0, True), (100.0, False), (0.01, False)])
+def test_a_wrong_unit_is_found_on_very_dense_strikes(unit, fits, strikes, conn):
+    # One expiration, strikes 0.025% of the price apart, as for a stock at 4,000 dollars with
+    # one dollar between strikes: near the money call and put differ too little to show it.
+    rows = []
+    for strike in SPOT + 0.025 * (np.arange(strikes) - strikes // 2):
+        for right in ("call", "put"):
+            mid = unit * black_scholes_price(
+                S=SPOT, K=strike, T=35 / 365.0, r=0.0, sigma=IV, option_type=right
+            )
+            rows.append((DAY, DAY + pd.Timedelta(days=35), 35, strike, right, mid))
+    dense = pd.DataFrame(rows, columns=["date", "expiration", "dte", "strike", "right", "mid"])
+    dense = dense.reindex(columns=OPTION_PREMIUM_COLUMNS).fillna(0.0)
+    distance = conn(dense).option_quote_scale("TEST", DAY, SPOT)[1]
+    assert (distance < 0.001) if fits else (distance > 0.9)
 
 
 @KINDS

@@ -1300,14 +1300,19 @@ class MarketDataConnector:
         A call and a put with one strike and expiration tie the stock price down:
         ``strike + call - put``. Interest and dividends move it by about half a
         percent over the 7 to 45 days used here. It is read at the five strikes of
-        each expiration where call and put are closest. One strike is not enough:
-        where the two are EQUAL, a wrong unit of both (cents for dollars) cancels out.
+        each expiration where call and put are closest.
+
+        That compares the scale of the strikes. Option prices in a wrong unit (cents
+        for dollars) can hide there, because call and put are nearly equal near the
+        money. So the unit is read too, from the 15 closest strikes: call minus put
+        falls by one dollar per dollar of strike. A factor of 3 or more either way
+        counts as a wrong unit; a smaller one (doubled prices) can pass.
 
         Returns ``(price shown, distance)``, the distance as a share of *spot*, each
         the median over the expirations; ``None`` when the day holds no pair to
-        compare. A large distance means that the quotes and *spot* are on different
-        scales: a split or spin-off applied to one of them only, another company's
-        quotes, or a wrong unit.
+        compare. A large distance means that the quotes do not fit *spot*: a split or
+        spin-off applied to one of them only, another company's quotes, or a wrong
+        unit. For a wrong unit the distance is the unit's own, 99 for a factor of 100.
         """
         if not np.isfinite(spot) or spot <= 0:
             return None
@@ -1321,13 +1326,23 @@ class MarketDataConnector:
             pairs["shown"] = pairs["strike"] + pairs["mid_call"] - pairs["mid_put"]
             pairs["gap"] = (pairs["mid_call"] - pairs["mid_put"]).abs()
             closest = pairs.sort_values(["expiration", "gap"], kind="stable")
-            self._quote_scale_cache[key] = closest.groupby("expiration").head(5)
+            self._quote_scale_cache[key] = closest.groupby("expiration").head(15)
         pairs = self._quote_scale_cache[key]
         if pairs.empty:
             return None
-        far = (pairs["shown"] / spot - 1.0).abs()
-        by_expiration = pairs.assign(far=far).groupby("expiration")[["shown", "far"]].median()
-        return float(by_expiration["shown"].median()), float(by_expiration["far"].median())
+        five = pairs.groupby("expiration").head(5)
+        far = (five["shown"] / spot - 1.0).abs()
+        by_expiration = five.assign(far=far).groupby("expiration")[["shown", "far"]].median()
+        shown, distance = by_expiration.median()
+        falls = []  # call minus put, in dollars per dollar of strike (least squares)
+        for _, chain in pairs.groupby("expiration"):
+            if chain["strike"].nunique() >= 3:
+                x = chain["strike"] - chain["strike"].mean()
+                falls.append(-(x * (chain["mid_call"] - chain["mid_put"])).sum() / (x * x).sum())
+        unit = float(np.median(falls)) if falls else 1.0
+        if not 1 / 3 < unit < 3:
+            distance = max(distance, abs(unit - 1.0))
+        return float(shown), float(distance)
 
     def list_option_expirations(
         self,
